@@ -258,8 +258,7 @@ class PhoneTrayApp:
                             subprocess.run(["xprop", "-id", w_item.strip(), "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE", "_NET_WM_STATE_SKIP_TASKBAR,_NET_WM_STATE_SKIP_PAGER,_NET_WM_STATE_ABOVE"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     if self.window_visible and self.enable_rgb:
                         self.rgb_overlay.show()
-                        if shutil.which("xprop"):
-                            subprocess.run(["xprop", "-id", str(int(self.rgb_overlay.winId())), "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE", "_NET_WM_STATE_SKIP_TASKBAR,_NET_WM_STATE_SKIP_PAGER,_NET_WM_STATE_ABOVE"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                        self.rgb_overlay.raise_()
 
         if self.window_visible and self.current_serial:
             wid = self._find_window_id()
