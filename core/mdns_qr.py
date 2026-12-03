@@ -169,7 +169,7 @@ def provision_usb_devices():
             if "\tdevice" in line and ":" not in line and "._adb-" not in line:
                 usb_serial = line.split("\t")[0].strip()
                 if usb_serial in _USB_TRIED:
-                    return register_connected_device(usb_serial, "")
+                    return None
                 _USB_TRIED.add(usb_serial)
                 ip = ""
                 try:
