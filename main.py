@@ -268,8 +268,10 @@ class PhoneTrayApp:
                     subprocess.run(["adb", "-s", self.current_serial, "shell", "input", "keyevent", "224", "259"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 return
             wid = self._find_window_id()
-            if wid and shutil.which("xprop"):
-                subprocess.run(["xprop", "-id", wid, "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE", "_NET_WM_STATE_SKIP_TASKBAR,_NET_WM_STATE_SKIP_PAGER,_NET_WM_STATE_ABOVE"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if shutil.which("xdotool") and shutil.which("xprop"):
+                for q in [["--class", "scrcpy"], ["--name", "PhoneTrayMirror"]]:
+                    for w_id in subprocess.run(["xdotool", "search"] + q, capture_output=True, text=True).stdout.split():
+                        subprocess.run(["xprop", "-id", w_id.strip(), "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE", "_NET_WM_STATE_SKIP_TASKBAR,_NET_WM_STATE_SKIP_PAGER,_NET_WM_STATE_ABOVE"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
             res = subprocess.run(
                 ["adb", "-s", self.current_serial, "shell", "dumpsys", "power"],
