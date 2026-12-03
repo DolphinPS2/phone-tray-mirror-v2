@@ -151,8 +151,6 @@ class PhoneTrayApp:
     def _apply_scrcpy_wm_state(self):
         if shutil.which("xdotool") and shutil.which("xprop"):
             ids = subprocess.run(["xdotool", "search", "--class", "scrcpy"], capture_output=True, text=True).stdout.split()
-            if self.rgb_overlay.isVisible():
-                ids.append(str(int(self.rgb_overlay.winId())))
             for w_id in ids:
                 subprocess.run(
                     ["xprop", "-id", w_id.strip(), "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE",
