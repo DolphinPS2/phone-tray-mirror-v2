@@ -1,5 +1,5 @@
 from PyQt6.QtCore import Qt, QTimer, QRectF
-from PyQt6.QtGui import QPainter, QConicalGradient, QColor, QPen, QPainterPath
+from PyQt6.QtGui import QPainter, QConicalGradient, QColor, QPen
 from PyQt6.QtWidgets import QWidget
 
 class RgbBorderOverlay(QWidget):
@@ -21,9 +21,8 @@ class RgbBorderOverlay(QWidget):
         self.anim_timer.timeout.connect(self._tick)
 
     def sync_geometry(self, x, y, w, h):
-        dpr = self.devicePixelRatioF() or 1.0
         b = self.border_size
-        self.setGeometry(int(round((x - b) / dpr)), int(round((y - b) / dpr)), int(round((w + b * 2) / dpr)), int(round((h + b * 2) / dpr)))
+        self.setGeometry(x - b, y - b, w + b * 2, h + b * 2)
 
     def showEvent(self, event):
         self.anim_timer.start(25)
