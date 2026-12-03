@@ -4,6 +4,7 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
 import shutil
 import subprocess
+import re
 import sys
 from PyQt6.QtCore import QTimer
 from PyQt6.QtGui import QAction, QIcon
@@ -22,9 +23,11 @@ class PhoneTrayApp:
         self.current_serial = ""
         self.window_visible = False
         self.frame_ready = False
+        self.last_tex = None
         self.zoom_mode = False
         self.enable_rgb = True
         self.stay_awake = False
+        self.last_tex = None
         self.awake_tick = 0
         self.base_height = 640
         self.win_geom = (2188, 744, 360, 640)
@@ -216,6 +219,7 @@ class PhoneTrayApp:
         self.rgb_overlay.sync_geometry(x, y, w, h)
 
         self.frame_ready = False
+        self.last_tex = None
         self.window_visible = True
         log_f = open("/tmp/phone-mirror-v2.log", "w")
         args = [
@@ -245,14 +249,30 @@ class PhoneTrayApp:
             self.scrcpy_proc = None
             self.window_visible = False
             self.frame_ready = False
+        self.last_tex = None
             self.rgb_overlay.hide()
             self._rebuild_menu()
             return
 
-        if not self.frame_ready and os.path.exists("/tmp/phone-mirror-v2.log"):
+        if os.path.exists("/tmp/phone-mirror-v2.log"):
             with open("/tmp/phone-mirror-v2.log") as f:
-                if "INFO: Texture" in f.read():
+                matches = re.findall(r"INFO: Texture.*?:\s*(\d+)x(\d+)", f.read())
+            if matches:
+                tw, th = int(matches[-1][0]), int(matches[-1][1])
+                if not self.frame_ready:
                     self.frame_ready = True
+                    if self.window_visible and self.enable_rgb:
+                        self.rgb_overlay.show()
+                        QTimer.singleShot(150, self.rgb_overlay.raise_)
+                if self.last_tex != (tw, th):
+                    self.last_tex = (tw, th)
+                    x, y, w, h = self._calc_geometry(tw, th)
+                    self.win_geom = (x, y, w, h)
+                    self.rgb_overlay.sync_geometry(x, y, w, h)
+                    wid = self._find_window_id()
+                    if wid and shutil.which("xdotool"):
+                        subprocess.run(["xdotool", "windowsize", wid, str(w), str(h)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                        subprocess.run(["xdotool", "windowmove", wid, str(x), str(y)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     if shutil.which("xdotool") and shutil.which("xprop"):
                         ids = subprocess.run(["xdotool", "search", "--class", "scrcpy"], capture_output=True, text=True).stdout.split()
                         for w_item in ids:
@@ -289,6 +309,7 @@ class PhoneTrayApp:
         self.scrcpy_proc = None
         self.window_visible = False
         self.frame_ready = False
+        self.last_tex = None
         self.rgb_overlay.hide()
         self._rebuild_menu()
 
