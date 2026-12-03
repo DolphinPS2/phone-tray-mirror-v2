@@ -154,7 +154,8 @@ class PhoneTrayApp:
         dev = data.get("devices", {}).get(data.get("active_id", ""))
         if not dev:
             return
-        x, y, w, h = self._calc_geometry(dev.get("pw", 1080), dev.get("ph", 1920))
+        pw, ph = self.last_tex if self.last_tex else (dev.get("pw", 1080), dev.get("ph", 1920))
+        x, y, w, h = self._calc_geometry(pw, ph)
         self.win_geom = (x, y, w, h)
         self.rgb_overlay.sync_geometry(x, y, w, h)
         wid = self._find_window_id()
@@ -213,7 +214,8 @@ class PhoneTrayApp:
         subprocess.run(["adb", "connect", serial], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         subprocess.run(["adb", "-s", serial, "shell", "input", "keyevent", "KEYCODE_WAKEUP"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-        x, y, w, h = self._calc_geometry(dev.get("pw", 1080), dev.get("ph", 1920))
+        pw, ph = self.last_tex if self.last_tex else (dev.get("pw", 1080), dev.get("ph", 1920))
+        x, y, w, h = self._calc_geometry(pw, ph)
         self.win_geom = (x, y, w, h)
         self.rgb_overlay.sync_geometry(x, y, w, h)
 
@@ -283,7 +285,7 @@ class PhoneTrayApp:
 
         if self.window_visible and self.current_serial:
             if shutil.which("xdotool") and shutil.which("xprop"):
-                for q in [["--class", "scrcpy"], ["--name", "PhoneTrayMirror"]]:
+                for q in [["--class", "scrcpy"]]:
                     for w_id in subprocess.run(["xdotool", "search"] + q, capture_output=True, text=True).stdout.split():
                         subprocess.run(["xprop", "-id", w_id.strip(), "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE", "_NET_WM_STATE_SKIP_TASKBAR,_NET_WM_STATE_SKIP_PAGER,_NET_WM_STATE_ABOVE"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             if self.stay_awake:
@@ -293,7 +295,7 @@ class PhoneTrayApp:
                 return
             wid = self._find_window_id()
             if shutil.which("xdotool") and shutil.which("xprop"):
-                for q in [["--class", "scrcpy"], ["--name", "PhoneTrayMirror"]]:
+                for q in [["--class", "scrcpy"]]:
                     for w_id in subprocess.run(["xdotool", "search"] + q, capture_output=True, text=True).stdout.split():
                         subprocess.run(["xprop", "-id", w_id.strip(), "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE", "_NET_WM_STATE_SKIP_TASKBAR,_NET_WM_STATE_SKIP_PAGER,_NET_WM_STATE_ABOVE"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
