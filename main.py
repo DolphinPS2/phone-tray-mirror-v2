@@ -132,10 +132,10 @@ class PhoneTrayApp:
     def _apply_kwin_rule_if_available(self, x, y, w, h):
         if shutil.which("kwriteconfig6") and shutil.which("qdbus6"):
             cmds = [
-                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "^PhoneTrayMirror$", "--key", "position", f"{x},{y}"],
-                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "^PhoneTrayMirror$", "--key", "positionrule", "2"],
-                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "^PhoneTrayMirror$", "--key", "size", f"{w},{h}"],
-                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "^PhoneTrayMirror$", "--key", "sizerule", "2"],
+                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirror", "--key", "position", f"{x},{y}"],
+                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirror", "--key", "positionrule", "2"],
+                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirror", "--key", "size", f"{w},{h}"],
+                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirror", "--key", "sizerule", "2"],
                 ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirrorRGB", "--key", "Description", "PhoneTrayMirrorRGB"],
                 ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirrorRGB", "--key", "title", "PhoneTrayMirrorRGB"],
                 ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirrorRGB", "--key", "titlematch", "1"],
