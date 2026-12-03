@@ -1,4 +1,4 @@
-<svg xmlns="http://w3.org" viewBox="0 0 128 128">
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
   <defs>
     <linearGradient id="rgbBorder" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#ff0055"/>
@@ -6,6 +6,12 @@
       <stop offset="70%" stop-color="#00ff88"/>
       <stop offset="100%" stop-color="#00aaff"/>
     </linearGradient>
+    <linearGradient id="screenBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1e2436"/>
+      <stop offset="100%" stop-color="#0f131f"/>
+    </linearGradient>
   </defs>
-  <rect x="20" y="6" width="88" height="116" rx="20" fill="none" stroke="url(#rgbBorder)" stroke-width="11"/>
+  <rect x="22" y="8" width="84" height="112" rx="18" fill="url(#screenBg)" stroke="url(#rgbBorder)" stroke-width="9"/>
+  <rect x="52" y="18" width="24" height="4" rx="2" fill="#4a5568"/>
+  <circle cx="64" cy="106" r="4" fill="#00ff88" opacity="0.85"/>
 </svg>
