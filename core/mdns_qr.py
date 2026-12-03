@@ -171,10 +171,12 @@ def provision_usb_devices():
                     stderr=subprocess.DEVNULL, text=True, timeout=3
                 )
                 m = re.search(r"src\s+(\d+\.\d+\.\d+\.\d+)", ip_out)
-                subprocess.run(["adb", "-s", usb_serial, "tcpip", "5555"], capture_output=True, timeout=5)
-                time.sleep(2.0)
                 if m:
                     ip = m.group(1)
+                    if f"{ip}:5555\tdevice" in out:
+                        return register_connected_device(f"{ip}:5555", "")
+                    subprocess.run(["adb", "-s", usb_serial, "tcpip", "5555"], capture_output=True, timeout=5)
+                    time.sleep(2.0)
                     subprocess.run(["adb", "connect", f"{ip}:5555"], capture_output=True, timeout=4)
                     return register_connected_device(f"{ip}:5555", "")
                 return register_connected_device(usb_serial, "")
@@ -190,6 +192,15 @@ def resolve_endpoint(hw_id):
     prefix = dev.get("mdns_prefix", "")
     last_ip = dev.get("last_ip", "")
     saved_mac = dev.get("mac", "")
+
+    # 0. Если IP:5555 уже подключён в adb devices — используем сразу
+    if last_ip:
+        try:
+            devs_out = subprocess.check_output(["adb", "devices"], text=True, timeout=2)
+            if f"{last_ip}:5555\tdevice" in devs_out:
+                return f"{last_ip}:5555", dev
+        except Exception:
+            pass
 
     # 1. mDNS поиск
     for inst, ip, port in scan_mdns_services("_adb-tls-connect._tcp"):
