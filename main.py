@@ -283,14 +283,12 @@ class PhoneTrayApp:
         self.app.quit()
 
 if __name__ == "__main__":
-    import fcntl, signal
+    import fcntl
     _lock_fp = open("/tmp/phone-tray-mirror-v2.lock", "w")
     try:
         fcntl.flock(_lock_fp, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        _lock_fp.write(str(os.getpid()))
-        _lock_fp.flush()
     except BlockingIOError:
         sys.exit(0)
-        app = QApplication(sys.argv)
+    app = QApplication(sys.argv)
     tray_app = PhoneTrayApp(app)
     sys.exit(app.exec())
