@@ -2,9 +2,9 @@
 import fcntl
 import os
 os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
+import re
 import shutil
 import subprocess
-import re
 import sys
 from PyQt6.QtCore import QTimer
 from PyQt6.QtGui import QAction, QIcon
@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 from core import deps, mdns_qr
 from ui.rgb_border import RgbBorderOverlay
 from ui.wizard import PairingWizard
+
 
 class PhoneTrayApp:
     def __init__(self, app):
@@ -147,6 +148,23 @@ class PhoneTrayApp:
                 return lines[0]
         return ""
 
+    def _apply_scrcpy_wm_state(self):
+        if shutil.which("xdotool") and shutil.which("xprop"):
+            ids = subprocess.run(["xdotool", "search", "--class", "scrcpy"], capture_output=True, text=True).stdout.split()
+            for w_id in ids:
+                subprocess.run(
+                    ["xprop", "-id", w_id.strip(), "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE",
+                     "_NET_WM_STATE_SKIP_TASKBAR,_NET_WM_STATE_SKIP_PAGER,_NET_WM_STATE_ABOVE"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                )
+
+    def _sync_overlay_visibility(self):
+        if self.window_visible and self.enable_rgb and self.frame_ready:
+            self.rgb_overlay.show()
+            QTimer.singleShot(120, self.rgb_overlay.raise_)
+        else:
+            self.rgb_overlay.hide()
+
     def toggle_zoom(self):
         self.zoom_mode = not self.zoom_mode
         self._rebuild_menu()
@@ -162,21 +180,16 @@ class PhoneTrayApp:
         if wid and shutil.which("xdotool"):
             subprocess.run(["xdotool", "windowsize", wid, str(w), str(h)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             subprocess.run(["xdotool", "windowmove", wid, str(x), str(y)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self._sync_overlay_visibility()
 
     def toggle_stay_awake(self):
         self.stay_awake = not self.stay_awake
         self._rebuild_menu()
-        if self.current_serial:
-            mode = "true" if self.stay_awake else "false"
-            subprocess.run(["adb", "-s", self.current_serial, "shell", "svc", "power", "stayon", mode], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def toggle_rgb(self):
         self.enable_rgb = not self.enable_rgb
         self._rebuild_menu()
-        if self.enable_rgb and self.window_visible and self.frame_ready:
-            self.rgb_overlay.show()
-        else:
-            self.rgb_overlay.hide()
+        self._sync_overlay_visibility()
 
     def toggle_mirror(self):
         data = mdns_qr.load_devices()
@@ -194,14 +207,14 @@ class PhoneTrayApp:
                 self.rgb_overlay.hide()
             else:
                 if self.current_serial:
-                    subprocess.run(["adb", "-s", self.current_serial, "shell", "input", "keyevent", "KEYCODE_WAKEUP"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    subprocess.run(["adb", "-s", self.current_serial, "shell", "input", "keyevent", "224"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 if wid:
                     subprocess.run(["xdotool", "windowmap", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     subprocess.run(["xdotool", "windowraise", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     subprocess.run(["xdotool", "windowactivate", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                self._apply_scrcpy_wm_state()
                 self.window_visible = True
-                if self.enable_rgb and self.frame_ready:
-                    self.rgb_overlay.show()
+                self._sync_overlay_visibility()
             return
 
         resolved = mdns_qr.resolve_endpoint(active_id)
@@ -212,10 +225,9 @@ class PhoneTrayApp:
         serial, dev = resolved
         self.current_serial = serial
         subprocess.run(["adb", "connect", serial], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        subprocess.run(["adb", "-s", serial, "shell", "input", "keyevent", "KEYCODE_WAKEUP"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(["adb", "-s", serial, "shell", "input", "keyevent", "224"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-        pw, ph = self.last_tex if self.last_tex else (dev.get("pw", 1080), dev.get("ph", 1920))
-        x, y, w, h = self._calc_geometry(pw, ph)
+        x, y, w, h = self._calc_geometry(dev.get("pw", 1080), dev.get("ph", 1920))
         self.win_geom = (x, y, w, h)
         self.rgb_overlay.sync_geometry(x, y, w, h)
 
@@ -263,9 +275,8 @@ class PhoneTrayApp:
                 tw, th = int(matches[-1][0]), int(matches[-1][1])
                 if not self.frame_ready:
                     self.frame_ready = True
-                    if self.window_visible and self.enable_rgb:
-                        self.rgb_overlay.show()
-                        QTimer.singleShot(150, self.rgb_overlay.raise_)
+                    self._apply_scrcpy_wm_state()
+                    self._sync_overlay_visibility()
                 if self.last_tex != (tw, th):
                     self.last_tex = (tw, th)
                     x, y, w, h = self._calc_geometry(tw, th)
@@ -275,35 +286,22 @@ class PhoneTrayApp:
                     if wid and shutil.which("xdotool"):
                         subprocess.run(["xdotool", "windowsize", wid, str(w), str(h)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                         subprocess.run(["xdotool", "windowmove", wid, str(x), str(y)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                    if shutil.which("xdotool") and shutil.which("xprop"):
-                        ids = subprocess.run(["xdotool", "search", "--class", "scrcpy"], capture_output=True, text=True).stdout.split()
-                        for w_item in ids:
-                            subprocess.run(["xprop", "-id", w_item.strip(), "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE", "_NET_WM_STATE_SKIP_TASKBAR,_NET_WM_STATE_SKIP_PAGER,_NET_WM_STATE_ABOVE"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                    if self.window_visible and self.enable_rgb:
-                        self.rgb_overlay.show()
-                        self.rgb_overlay.raise_()
+                    self._apply_scrcpy_wm_state()
+                    self._sync_overlay_visibility()
 
         if self.window_visible and self.current_serial:
-            if shutil.which("xdotool") and shutil.which("xprop"):
-                for q in [["--class", "scrcpy"]]:
-                    for w_id in subprocess.run(["xdotool", "search"] + q, capture_output=True, text=True).stdout.split():
-                        subprocess.run(["xprop", "-id", w_id.strip(), "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE", "_NET_WM_STATE_SKIP_TASKBAR,_NET_WM_STATE_SKIP_PAGER,_NET_WM_STATE_ABOVE"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             if self.stay_awake:
                 self.awake_tick += 1
                 if self.awake_tick % 12 == 1:
                     subprocess.run(["adb", "-s", self.current_serial, "shell", "input", "keyevent", "224", "259"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 return
-            wid = self._find_window_id()
-            if shutil.which("xdotool") and shutil.which("xprop"):
-                for q in [["--class", "scrcpy"]]:
-                    for w_id in subprocess.run(["xdotool", "search"] + q, capture_output=True, text=True).stdout.split():
-                        subprocess.run(["xprop", "-id", w_id.strip(), "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE", "_NET_WM_STATE_SKIP_TASKBAR,_NET_WM_STATE_SKIP_PAGER,_NET_WM_STATE_ABOVE"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
             res = subprocess.run(
                 ["adb", "-s", self.current_serial, "shell", "dumpsys", "power"],
                 capture_output=True, text=True, timeout=2
             )
             if "mWakefulness=Asleep" in res.stdout or "mWakefulness=Dozing" in res.stdout or "mHoldingDisplaySuspendBlocker=false" in res.stdout:
+                wid = self._find_window_id()
                 if wid:
                     subprocess.run(["xdotool", "windowunmap", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 self.window_visible = False
@@ -322,6 +320,7 @@ class PhoneTrayApp:
     def _quit(self):
         self.force_disconnect()
         self.app.quit()
+
 
 if __name__ == "__main__":
     _lock_fp = open("/tmp/phone-tray-mirror-v2.lock", "w")
