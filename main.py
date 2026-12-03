@@ -191,6 +191,7 @@ class PhoneTrayApp:
     def toggle_stay_awake(self):
         self.stay_awake = not self.stay_awake
         self._rebuild_menu()
+        self._sync_overlay_visibility()
 
     def toggle_rgb(self):
         self.enable_rgb = not self.enable_rgb
