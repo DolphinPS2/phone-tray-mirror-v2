@@ -1,3 +1,15 @@
 __pycache__/
 *.py[cod]
 *.log
+*.png
+.venv/
+venv/
+env/
+.idea/
+.vscode/
+*.swp
+*~
+dist/
+build/
+*.egg-info/
+devices.json
