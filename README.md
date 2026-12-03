@@ -25,7 +25,7 @@
 
 ### Quick Installation
 ```bash
-git clone https://github.com
+git clone https://github.com/DolphinPS2/phone-tray-mirror-v2.git
 cd phone-tray-mirror-v2
 chmod +x install.sh
 ./install.sh
@@ -56,7 +56,7 @@ chmod +x install.sh
 
 ### Быстрая установка
 ```bash
-git clone https://github.com
+git clone https://github.com/DolphinPS2/phone-tray-mirror-v2.git
 cd phone-tray-mirror-v2
 chmod +x install.sh
 ./install.sh
