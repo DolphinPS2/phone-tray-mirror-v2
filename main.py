@@ -151,6 +151,8 @@ class PhoneTrayApp:
     def _apply_scrcpy_wm_state(self):
         if shutil.which("xdotool") and shutil.which("xprop"):
             ids = subprocess.run(["xdotool", "search", "--class", "scrcpy"], capture_output=True, text=True).stdout.split()
+            if self.rgb_overlay.isVisible():
+                ids.append(str(int(self.rgb_overlay.winId())))
             for w_id in ids:
                 subprocess.run(
                     ["xprop", "-id", w_id.strip(), "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE",
@@ -212,7 +214,7 @@ class PhoneTrayApp:
                     subprocess.run(["xdotool", "windowmap", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     subprocess.run(["xdotool", "windowraise", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     subprocess.run(["xdotool", "windowactivate", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                self._apply_scrcpy_wm_state()
+                QTimer.singleShot(250, self._apply_scrcpy_wm_state)
                 self.window_visible = True
                 self._sync_overlay_visibility()
             return
@@ -275,7 +277,7 @@ class PhoneTrayApp:
                 tw, th = int(matches[-1][0]), int(matches[-1][1])
                 if not self.frame_ready:
                     self.frame_ready = True
-                    self._apply_scrcpy_wm_state()
+                    QTimer.singleShot(250, self._apply_scrcpy_wm_state)
                     self._sync_overlay_visibility()
                 if self.last_tex != (tw, th):
                     self.last_tex = (tw, th)
@@ -286,7 +288,7 @@ class PhoneTrayApp:
                     if wid and shutil.which("xdotool"):
                         subprocess.run(["xdotool", "windowsize", wid, str(w), str(h)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                         subprocess.run(["xdotool", "windowmove", wid, str(x), str(y)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                    self._apply_scrcpy_wm_state()
+                    QTimer.singleShot(250, self._apply_scrcpy_wm_state)
                     self._sync_overlay_visibility()
 
         if self.window_visible and self.current_serial:
