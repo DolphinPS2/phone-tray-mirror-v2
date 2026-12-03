@@ -9,7 +9,8 @@ import subprocess
 import sys
 import time
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QAction, QIcon
+from PyQt6.QtCore import QRect
+from PyQt6.QtGui import QAction, QIcon, QRegion
 from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from core import deps, mdns_qr
@@ -46,8 +47,8 @@ class PhoneTrayApp:
         self.tray.activated.connect(self._on_tray_activated)
 
         self.menu = QMenu()
-        self.menu.setWindowFlags(self.menu.windowFlags() | Qt.WindowType.BypassWindowManagerHint)
-        self.menu.aboutToShow.connect(lambda: (QTimer.singleShot(40, self.menu.raise_), QTimer.singleShot(120, self.menu.raise_)))
+        self.menu.aboutToShow.connect(self._on_menu_open)
+        self.menu.aboutToHide.connect(self._on_menu_close)
         atexit.register(self.force_disconnect)
         self.tray.setContextMenu(self.menu)
         self._rebuild_menu()
@@ -164,15 +165,30 @@ class PhoneTrayApp:
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
                 )
 
+    def _log_border(self, msg):
+        with open("/tmp/rgb-border-debug.log", "a") as lf:
+            lf.write(f"{time.strftime('%H:%M:%S')} | {msg}\n")
+
+    def _on_menu_open(self):
+        self._log_border(f"menu_open | overlay_vis={self.rgb_overlay.isVisible()} geom={self.rgb_overlay.geometry().getRect()}")
+        if self.rgb_overlay.isVisible():
+            full = QRegion(self.rgb_overlay.rect())
+            # Вырезаем нижний левый угол рамки (зона всплывающего меню трея Plasma), оставляя остальную рамку видимой
+            cut = QRegion(QRect(0, max(0, self.rgb_overlay.height() - 320), 40, 320))
+            self.rgb_overlay.setMask(full.subtracted(cut))
+
+    def _on_menu_close(self):
+        self._log_border("menu_close | clearMask")
+        self.rgb_overlay.clearMask()
+        self._sync_overlay_visibility()
+
     def _sync_overlay_visibility(self):
         if self.window_visible and self.enable_rgb and self.frame_ready:
             self.rgb_overlay.show()
-            if not self.menu.isVisible():
-                QTimer.singleShot(120, self.rgb_overlay.raise_)
-            else:
-                QTimer.singleShot(40, self.menu.raise_)
+            self._log_border(f"sync_show | geom={self.rgb_overlay.geometry().getRect()}")
         else:
             self.rgb_overlay.hide()
+            self._log_border("sync_hide")
 
     def toggle_zoom(self):
         self.zoom_mode = not self.zoom_mode
