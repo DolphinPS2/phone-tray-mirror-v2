@@ -174,16 +174,19 @@ def try_pair_from_mdns(expected_service, password):
 
 _USB_TRIED = set()
 
-def provision_usb_devices():
+def provision_usb_devices(force=False):
+    print('DEBUG: provision_usb_devices() started')
     try:
         out = subprocess.check_output(["adb", "devices"], text=True, timeout=3)
         lines = [l.strip() for l in out.splitlines()[1:] if "\tdevice" in l]
         present = {l.split("\t")[0].strip() for l in lines}
+        print(f"DEBUG: adb devices present={present}")
         _USB_TRIED.intersection_update(present)
 
         for serial in present:
             if ":" not in serial and "._adb-" not in serial:
-                if serial in _USB_TRIED:
+                if serial in _USB_TRIED and not force:
+                    print(f"DEBUG: {serial} already tried")
                     continue
 
                 # 1. Если в adb devices уже есть беспроводной TLS-канал для этого серийника — берём его сразу
@@ -193,7 +196,10 @@ def provision_usb_devices():
                     _USB_TRIED.add(serial)
                     return res
 
-                # 2. Пробуем узнать Wi-Fi IP телефона
+                # 2. Получаем данные устройства ДО отключения кабеля
+                name, pw, ph, hw_id = get_device_metadata(serial)
+
+                # 3. Узнаем Wi-Fi IP телефона (ПОКА КАБЕЛЬ РАБОТАЕТ)
                 ip = ""
                 try:
                     ip_out = subprocess.check_output(
@@ -205,11 +211,38 @@ def provision_usb_devices():
                         ip = m.group(1)
                 except Exception:
                     pass
+                mac = get_lan_neighbors().get(ip, "")
 
-                if ip and f"{ip}:5555" in present:
-                    res = register_connected_device(f"{ip}:5555", serial)
+                # 3. Включаем Wi-Fi ADB (tcpip 5555)
+                print(f"DEBUG: running adb tcpip 5555 for {serial}")
+                try:
+                    subprocess.run(["adb", "-s", serial, "tcpip", "5555"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+                    time.sleep(1.5) # Ждем перезапуска adbd на телефоне
+                except Exception:
+                    pass
+
+                if ip:
+                    # Принудительно подключаемся по Wi-Fi (после tcpip 5555)
+                    try:
+                        print(f"DEBUG: running adb connect {ip}:5555")
+                        subprocess.run(["adb", "connect", f"{ip}:5555"], capture_output=True, text=True, timeout=3)
+                        time.sleep(1)
+                    except Exception:
+                        pass
+                    data = load_devices()
+                    data["devices"][hw_id] = {
+                        "name": name,
+                        "pw": pw,
+                        "ph": ph,
+                        "last_ip": ip,
+                        "mac": mac,
+                        "mdns_prefix": serial,
+                        "last_seen": int(time.time())
+                    }
+                    data["active_id"] = hw_id
+                    save_devices(data)
                     _USB_TRIED.add(serial)
-                    return res
+                    return hw_id, name
 
                 # 3. Регистрируем напрямую по USB-серийнику (работает мгновенно без сброса интерфейса)
                 res = register_connected_device(serial, serial)

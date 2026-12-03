@@ -361,12 +361,7 @@ class PhoneTrayApp:
     def _border_tick(self):
         if self.window_visible and self.frame_ready:
             self._sync_border_to_scrcpy()
-            # Каждые ~500 мс поднимаем рамку — KWin иногда опускает её под scrcpy
-            self._raise_tick = getattr(self, "_raise_tick", 0) + 1
-            if self._raise_tick >= 10:
-                self._raise_tick = 0
-                if self.rgb_overlay.isVisible():
-                    self.rgb_overlay.raise_()
+
 
     def _monitor_tick(self):
         if not self.scrcpy_proc:

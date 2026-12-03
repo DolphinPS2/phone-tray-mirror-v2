@@ -110,14 +110,10 @@ class PairingWizard(QDialog):
         self.deps_banner.clicked.connect(self._install_deps)
         layout.addWidget(self.deps_banner)
 
-        self.fw_banner = QPushButton("🛡 Разрешить mDNS в файрволе (нужно для подключения по QR-коду)")
-        self.fw_banner.setStyleSheet("background:#e67e22; color:white; font-weight:bold; padding:8px; border-radius:6px;")
-        self.fw_banner.clicked.connect(self._allow_mdns_firewall)
-        layout.addWidget(self.fw_banner)
-
-        self._refresh_banners()
 
         tabs = QTabWidget()
+        self._tabs = tabs
+        tabs.currentChanged.connect(self._on_tab_changed)
         layout.addWidget(tabs)
 
         # Вкладка 1: QR-код
@@ -181,6 +177,15 @@ class PairingWizard(QDialog):
 
         self._restart_qr_worker()
 
+    def _on_tab_changed(self, index):
+        if index == 2:
+            self.deps_banner.setVisible(False)
+            # Не вызываем provision_usb_devices здесь напрямую! 
+            # Фоновый поток (BackgroundPairWorker) уже делает это без зависаний.
+            self._restart_qr_worker()
+        else:
+            self._refresh_banners()
+
     def _is_mdns_blocked_by_firewalld(self):
         if shutil.which("firewall-cmd"):
             st = subprocess.run(["firewall-cmd", "--state"], capture_output=True, text=True)
@@ -192,13 +197,12 @@ class PairingWizard(QDialog):
     def _refresh_banners(self):
         _, missing, _ = deps.get_missing_packages()
         self.deps_banner.setVisible(len(missing) > 0)
-        self.fw_banner.setVisible(self._is_mdns_blocked_by_firewalld())
 
     def _install_deps(self):
         self.deps_banner.setEnabled(False)
         self.deps_banner.setText("⏳ Установка пакетов... (введите пароль в окне pkexec)")
         self._pkexec_worker = PkexecWorker(
-            ["pkexec", "bash", "-c", _deps_install_cmd()]
+            ["pkexec", "bash", "-c", deps._deps_install_cmd()]
         )
         self._pkexec_worker.done.connect(self._on_deps_installed)
         self._pkexec_worker.start()

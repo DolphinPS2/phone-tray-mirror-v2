@@ -1,3 +1,5 @@
+import shutil
+import subprocess
 from PyQt6.QtCore import Qt, QTimer, QRectF
 from PyQt6.QtGui import QPainter, QConicalGradient, QColor, QPen
 from PyQt6.QtWidgets import QWidget
@@ -13,13 +15,24 @@ class RgbBorderOverlay(QWidget):
             Qt.WindowType.FramelessWindowHint
             | Qt.WindowType.WindowStaysOnTopHint
             | Qt.WindowType.WindowTransparentForInput
-            | Qt.WindowType.Tool
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
 
         self.anim_timer = QTimer(self)
         self.anim_timer.timeout.connect(self._tick)
+
+    def apply_wm_state(self):
+        if shutil.which("xprop"):
+            try:
+                wid = hex(int(self.winId()))
+                subprocess.run(
+                    ["xprop", "-id", wid, "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE",
+                     "_NET_WM_STATE_SKIP_TASKBAR,_NET_WM_STATE_SKIP_PAGER,_NET_WM_STATE_ABOVE"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                )
+            except Exception:
+                pass
 
     def sync_geometry(self, x, y, w, h):
         b = self.border_size
@@ -28,6 +41,7 @@ class RgbBorderOverlay(QWidget):
     def showEvent(self, event):
         self.anim_timer.start(25)
         super().showEvent(event)
+        QTimer.singleShot(0, self.apply_wm_state)
 
     def hideEvent(self, event):
         self.anim_timer.stop()
