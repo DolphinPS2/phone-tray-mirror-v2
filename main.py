@@ -47,7 +47,7 @@ class PhoneTrayApp:
 
         self.menu = QMenu()
         self.menu.setWindowFlags(self.menu.windowFlags() | Qt.WindowType.BypassWindowManagerHint)
-        self.menu.aboutToShow.connect(lambda: QTimer.singleShot(10, self.menu.raise_))
+        self.menu.aboutToShow.connect(lambda: (QTimer.singleShot(40, self.menu.raise_), QTimer.singleShot(120, self.menu.raise_)))
         atexit.register(self.force_disconnect)
         self.tray.setContextMenu(self.menu)
         self._rebuild_menu()
@@ -167,7 +167,10 @@ class PhoneTrayApp:
     def _sync_overlay_visibility(self):
         if self.window_visible and self.enable_rgb and self.frame_ready:
             self.rgb_overlay.show()
-            QTimer.singleShot(120, self.rgb_overlay.raise_)
+            if not self.menu.isVisible():
+                QTimer.singleShot(120, self.rgb_overlay.raise_)
+            else:
+                QTimer.singleShot(40, self.menu.raise_)
         else:
             self.rgb_overlay.hide()
 
