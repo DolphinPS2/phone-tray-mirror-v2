@@ -27,7 +27,6 @@ class PhoneTrayApp:
         self.zoom_mode = False
         self.enable_rgb = True
         self.stay_awake = False
-        self.last_tex = None
         self.awake_tick = 0
         self.base_height = 640
         self.win_geom = (2188, 744, 360, 640)
@@ -249,7 +248,7 @@ class PhoneTrayApp:
             self.scrcpy_proc = None
             self.window_visible = False
             self.frame_ready = False
-        self.last_tex = None
+            self.last_tex = None
             self.rgb_overlay.hide()
             self._rebuild_menu()
             return
