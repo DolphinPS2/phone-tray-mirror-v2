@@ -9,8 +9,7 @@ import subprocess
 import sys
 import time
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtCore import QRect
-from PyQt6.QtGui import QAction, QCursor, QIcon, QRegion
+from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from core import deps, mdns_qr
@@ -34,7 +33,6 @@ class PhoneTrayApp:
         self.stay_awake = False
         self.awake_tick = 0
         self.base_height = 640
-        self.win_geom = (2188, 744, 360, 640)
 
         self.rgb_overlay = RgbBorderOverlay()
         self.wizard = None
@@ -56,9 +54,9 @@ class PhoneTrayApp:
 
         self.monitor_timer = QTimer()
         self.monitor_timer.timeout.connect(self._monitor_tick)
-        self.monitor_timer.start(800)
+        self.monitor_timer.start(2000)
 
-        _, missing = deps.get_missing_packages()
+        _, missing, _ = deps.get_missing_packages()
         devs = mdns_qr.load_devices().get("devices", {})
         if missing or not devs:
             QTimer.singleShot(300, self.open_wizard)
@@ -170,19 +168,10 @@ class PhoneTrayApp:
             lf.write(f"{time.strftime('%H:%M:%S')} | {msg}\n")
 
     def _on_menu_open(self):
-        self._log_border(f"menu_open | overlay_vis={self.rgb_overlay.isVisible()} geom={self.rgb_overlay.geometry().getRect()}")
-        if self.rgb_overlay.isVisible():
-            full = QRegion(self.rgb_overlay.rect())
-            cut = QRegion(QRect(0, max(0, self.rgb_overlay.height() - 320), 220, 320))
-            self.rgb_overlay.setMask(full.subtracted(cut))
-            self._menu_masked = True
+        self.rgb_overlay.hide()
 
     def _on_menu_close(self):
-        if getattr(self, "_menu_masked", False):
-            self._log_border("menu_close | clearMask")
-            self.rgb_overlay.clearMask()
-            self._menu_masked = False
-            self._sync_overlay_visibility()
+        self._sync_overlay_visibility()
 
     def _sync_overlay_visibility(self):
         if self.window_visible and self.enable_rgb and self.frame_ready:
@@ -201,7 +190,6 @@ class PhoneTrayApp:
             return
         pw, ph = self.last_tex if self.last_tex else (dev.get("pw", 1080), dev.get("ph", 1920))
         x, y, w, h = self._calc_geometry(pw, ph)
-        self.win_geom = (x, y, w, h)
         self.rgb_overlay.sync_geometry(x, y, w, h)
         wid = self._find_window_id()
         if wid and shutil.which("xdotool"):
@@ -242,11 +230,13 @@ class PhoneTrayApp:
 
         serial, dev = resolved
         self.current_serial = serial
-        subprocess.run(["adb", "connect", serial], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            subprocess.run(["adb", "connect", serial], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+        except Exception:
+            pass
         subprocess.run(["adb", "-s", serial, "shell", "input", "keyevent", "224"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
         x, y, w, h = self._calc_geometry(dev.get("pw", 1080), dev.get("ph", 1920))
-        self.win_geom = (x, y, w, h)
         self.rgb_overlay.sync_geometry(x, y, w, h)
 
         self.frame_ready = False
@@ -298,7 +288,6 @@ class PhoneTrayApp:
                 if self.last_tex != (tw, th):
                     self.last_tex = (tw, th)
                     x, y, w, h = self._calc_geometry(tw, th)
-                    self.win_geom = (x, y, w, h)
                     self.rgb_overlay.sync_geometry(x, y, w, h)
                     wid = self._find_window_id()
                     if wid and shutil.which("xdotool"):
@@ -307,30 +296,41 @@ class PhoneTrayApp:
                     self._apply_scrcpy_wm_state()
                     self._sync_overlay_visibility()
 
-        if getattr(self, "_menu_masked", False):
-            g = self.rgb_overlay.geometry()
-            menu_zone = QRect(g.x() - 320, g.y() + g.height() - 340, 380, 420)
-            if not menu_zone.contains(QCursor.pos()):
-                self._on_menu_close()
-
         if self.window_visible and self.current_serial:
             if self.stay_awake:
-                self.awake_tick += 1
-                if self.awake_tick % 12 == 1:
-                    subprocess.run(["adb", "-s", self.current_serial, "shell", "input", "keyevent", "224", "259"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                return
-
-            res = subprocess.run(
-                ["adb", "-s", self.current_serial, "shell", "dumpsys", "power"],
-                capture_output=True, text=True, timeout=2
-            )
-            if "mWakefulness=Asleep" in res.stdout or "mWakefulness=Dozing" in res.stdout or "mHoldingDisplaySuspendBlocker=false" in res.stdout:
-                self.force_disconnect()
+                self.awake_tick = (self.awake_tick + 1) % 12
+                if self.awake_tick == 0:
+                    try:
+                        subprocess.run(
+                            ["adb", "-s", self.current_serial, "shell", "input", "keyevent", "224", "259"],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2
+                        )
+                    except Exception:
+                        pass
+            else:
+                try:
+                    res = subprocess.run(
+                        ["adb", "-s", self.current_serial, "shell", "dumpsys", "power"],
+                        capture_output=True, text=True, timeout=2
+                    )
+                    if ("mWakefulness=Asleep" in res.stdout
+                            or "mWakefulness=Dozing" in res.stdout
+                            or "mHoldingDisplaySuspendBlocker=false" in res.stdout):
+                        self.force_disconnect()
+                except Exception:
+                    pass
 
     def force_disconnect(self):
         if self.scrcpy_proc and self.scrcpy_proc.poll() is None:
             self.scrcpy_proc.terminate()
-        subprocess.run(["pkill", "-x", "scrcpy"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                self.scrcpy_proc.wait(timeout=2)
+            except Exception:
+                self.scrcpy_proc.kill()
+                try:
+                    self.scrcpy_proc.wait(timeout=1)
+                except Exception:
+                    pass
         self.scrcpy_proc = None
         self._last_toggle = 0.0
         self.frame_ready = False

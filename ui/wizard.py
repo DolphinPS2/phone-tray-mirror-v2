@@ -74,6 +74,23 @@ class ManualCodeWorker(QThread):
                         return
         self.finished_pair.emit(False, "", "Не удалось сопрячь. Убедитесь, что окно с кодом открыто на телефоне.")
 
+class PkexecWorker(QThread):
+    done = pyqtSignal(bool, str)
+
+    def __init__(self, cmd):
+        super().__init__()
+        self.cmd = cmd
+
+    def run(self):
+        try:
+            res = subprocess.run(self.cmd, capture_output=True, text=True, timeout=600)
+            ok = res.returncode == 0
+            msg = res.stdout.strip() if ok else (res.stderr.strip() or "Отменено")
+            self.done.emit(ok, msg)
+        except Exception as e:
+            self.done.emit(False, str(e))
+
+
 class PairingWizard(QDialog):
     device_paired = pyqtSignal(str, str)
 
@@ -173,29 +190,50 @@ class PairingWizard(QDialog):
         return False
 
     def _refresh_banners(self):
-        _, missing = deps.get_missing_packages()
+        _, missing, _ = deps.get_missing_packages()
         self.deps_banner.setVisible(len(missing) > 0)
         self.fw_banner.setVisible(self._is_mdns_blocked_by_firewalld())
 
     def _install_deps(self):
-        ok, msg = deps.install_missing_with_pkexec()
+        self.deps_banner.setEnabled(False)
+        self.deps_banner.setText("⏳ Установка пакетов... (введите пароль в окне pkexec)")
+        self._pkexec_worker = PkexecWorker(
+            ["pkexec", "bash", "-c", _deps_install_cmd()]
+        )
+        self._pkexec_worker.done.connect(self._on_deps_installed)
+        self._pkexec_worker.start()
+
+    def _on_deps_installed(self, ok, msg):
+        self.deps_banner.setEnabled(True)
+        self.deps_banner.setText("⚠ Установить недостающие пакеты (scrcpy / adb / avahi)")
         self._refresh_banners()
-        if not ok:
+        if ok:
+            self.status_lbl.setText("✅ Зависимости установлены!")
+        else:
             QMessageBox.warning(self, "Ошибка установки", msg)
 
     def _allow_mdns_firewall(self):
-        res = subprocess.run(
-            ["pkexec", "bash", "-c", "firewall-cmd --add-service=mdns --permanent && firewall-cmd --reload"],
-            capture_output=True, text=True
+        self.fw_banner.setEnabled(False)
+        self.fw_banner.setText("⏳ Открываю порт mDNS...")
+        self._pkexec_worker = PkexecWorker(
+            ["pkexec", "bash", "-c", "firewall-cmd --add-service=mdns --permanent && firewall-cmd --reload"]
         )
+        self._pkexec_worker.done.connect(self._on_firewall_done)
+        self._pkexec_worker.start()
+
+    def _on_firewall_done(self, ok, msg):
+        self.fw_banner.setEnabled(True)
+        self.fw_banner.setText("🛡 Разрешить mDNS в файрволе (нужно для подключения по QR-коду)")
         self._refresh_banners()
-        if res.returncode == 0:
+        if ok:
             self.status_lbl.setText("✅ Порт mDNS открыт! Теперь QR-код сработает мгновенно.")
+        else:
+            QMessageBox.warning(self, "Ошибка файрвола", msg)
 
     def _restart_qr_worker(self):
         if self.bg_worker:
             self.bg_worker.stop()
-            self.bg_worker.wait(500)
+            self.bg_worker.wait(2000)
         self.service_name, self.password, qr_path = mdns_qr.generate_pairing_session()
         pix = QPixmap(qr_path).scaled(220, 220, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
         self.qr_label.setPixmap(pix)
@@ -231,5 +269,5 @@ class PairingWizard(QDialog):
     def closeEvent(self, event):
         if self.bg_worker:
             self.bg_worker.stop()
-            self.bg_worker.wait(500)
+            self.bg_worker.wait(2000)
         super().closeEvent(event)

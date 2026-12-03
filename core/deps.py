@@ -8,6 +8,14 @@ REQUIRED_BINS = {
     "avahi-browse": {"arch": "avahi", "debian": "avahi-utils", "fedora": "avahi-tools", "suse": "avahi-utils"},
 }
 
+# Пакеты, которые нужны всегда, даже если бинарник уже есть (например, сам демон avahi)
+ALWAYS_INSTALL = {
+    "arch": ["avahi"],
+    "debian": ["avahi-daemon"],
+    "fedora": ["avahi"],
+    "suse": ["avahi"],
+}
+
 def detect_distro_family():
     if not os.path.exists("/etc/os-release"):
         return "unknown"
@@ -23,6 +31,16 @@ def detect_distro_family():
         return "suse"
     return "unknown"
 
+def _avahi_daemon_active():
+    try:
+        res = subprocess.run(
+            ["systemctl", "is-active", "avahi-daemon"],
+            capture_output=True, text=True, timeout=2
+        )
+        return res.stdout.strip() == "active"
+    except Exception:
+        return False
+
 def get_missing_packages():
     family = detect_distro_family()
     missing_pkgs = []
@@ -31,24 +49,24 @@ def get_missing_packages():
             pkg = pkg_map.get(family)
             if pkg and pkg not in missing_pkgs:
                 missing_pkgs.append(pkg)
-    return family, missing_pkgs
+    need_avahi = not _avahi_daemon_active()
+    return family, missing_pkgs, need_avahi
 
-def install_missing_with_pkexec():
-    family, pkgs = get_missing_packages()
+def _deps_install_cmd():
+    """Возвращает bash-команду для pkexec, устанавливающую недостающие пакеты."""
+    family, pkgs, need_avahi = get_missing_packages()
+    if need_avahi:
+        for p in ALWAYS_INSTALL.get(family, []):
+            if p not in pkgs:
+                pkgs.append(p)
     if not pkgs:
-        return True, "Все системные компоненты установлены."
+        return "true"
     if family == "arch":
-        cmd = ["pkexec", "bash", "-c", f"pacman -Sy --noconfirm {' '.join(pkgs)} && systemctl enable --now avahi-daemon"]
-    elif family == "debian":
-        cmd = ["pkexec", "bash", "-c", f"apt-get update && apt-get install -y {' '.join(pkgs)} && systemctl enable --now avahi-daemon"]
-    elif family == "fedora":
-        cmd = ["pkexec", "bash", "-c", f"dnf install -y {' '.join(pkgs)} && systemctl enable --now avahi-daemon"]
-    elif family == "suse":
-        cmd = ["pkexec", "bash", "-c", f"zypper install -y {' '.join(pkgs)} && systemctl enable --now avahi-daemon"]
-    else:
-        return False, f"Установите вручную: {', '.join(pkgs)}"
-
-    res = subprocess.run(cmd, capture_output=True, text=True)
-    if res.returncode == 0:
-        return True, "Зависимости успешно установлены!"
-    return False, res.stderr.strip() or "Установка отменена пользователем."
+        return f"pacman -Sy --noconfirm {' '.join(pkgs)} && systemctl enable --now avahi-daemon"
+    if family == "debian":
+        return f"apt-get update && apt-get install -y {' '.join(pkgs)} && systemctl enable --now avahi-daemon"
+    if family == "fedora":
+        return f"dnf install -y {' '.join(pkgs)} && systemctl enable --now avahi-daemon"
+    if family == "suse":
+        return f"zypper install -y {' '.join(pkgs)} && systemctl enable --now avahi-daemon"
+    return f"echo 'Установите вручную: {', '.join(pkgs)}'"

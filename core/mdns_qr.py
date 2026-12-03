@@ -52,10 +52,12 @@ def get_lan_neighbors():
         pass
     return neighbors
 
+ADB_PORT_RANGE = range(35000, 50001)
+
 def _check_port(ip_port):
     ip, port = ip_port
     try:
-        with socket.create_connection((ip, port), timeout=0.05):
+        with socket.create_connection((ip, port), timeout=0.15):
             return (ip, port)
     except Exception:
         return None
@@ -65,10 +67,10 @@ def find_open_adb_ports(target_ips, include_5555=True):
     for ip in target_ips:
         if include_5555:
             candidates.append((ip, 5555))
-        for p in range(30000, 65536):
+        for p in ADB_PORT_RANGE:
             candidates.append((ip, p))
     found = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=512) as ex:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=128) as ex:
         for res in ex.map(_check_port, candidates):
             if res:
                 found.append(res)
