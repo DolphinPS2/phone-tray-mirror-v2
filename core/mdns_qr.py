@@ -134,6 +134,7 @@ def register_connected_device(serial, mdns_prefix=""):
     return hw_id, name
 
 def try_pair_from_mdns(expected_service, password):
+  try:
     # 1. Пробуем через mDNS (если роутер пропускает мультикаст)
     for inst, ip, port in scan_mdns_services("_adb-tls-pairing._tcp"):
         if expected_service in inst:
@@ -158,13 +159,17 @@ def try_pair_from_mdns(expected_service, password):
                     c_res = subprocess.run(["adb", "connect", f"{c_ip}:{c_port}"], capture_output=True, text=True, timeout=3)
                     if "connected" in c_res.stdout:
                         return register_connected_device(f"{c_ip}:{c_port}", "")
-    return None
+  except Exception:
+    pass
+  return None
 
 _USB_TRIED = set()
 
 def provision_usb_devices():
     try:
         out = subprocess.check_output(["adb", "devices"], text=True, timeout=3)
+        present = {l.split("\t")[0].strip() for l in out.splitlines()[1:] if "\tdevice" in l}
+        _USB_TRIED.intersection_update(present)
         for line in out.splitlines()[1:]:
             if "\tdevice" in line and ":" not in line and "._adb-" not in line:
                 usb_serial = line.split("\t")[0].strip()
