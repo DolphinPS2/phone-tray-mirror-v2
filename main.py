@@ -24,6 +24,7 @@ class PhoneTrayApp:
         self.frame_ready = False
         self.zoom_mode = False
         self.enable_rgb = True
+        self.stay_awake = False
         self.base_height = 640
         self.win_geom = (2188, 744, 360, 640)
 
@@ -82,6 +83,12 @@ class PhoneTrayApp:
         rgb_act.setChecked(self.enable_rgb)
         rgb_act.triggered.connect(self.toggle_rgb)
         self.menu.addAction(rgb_act)
+
+        awake_act = QAction("☕ Не выключать экран", self.menu)
+        awake_act.setCheckable(True)
+        awake_act.setChecked(self.stay_awake)
+        awake_act.triggered.connect(self.toggle_stay_awake)
+        self.menu.addAction(awake_act)
 
         if self.scrcpy_proc and self.scrcpy_proc.poll() is None:
             disc_act = QAction("⏹ Полностью отключить смартфон", self.menu)
@@ -151,6 +158,13 @@ class PhoneTrayApp:
         if wid and shutil.which("xdotool"):
             subprocess.run(["xdotool", "windowsize", wid, str(w), str(h)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             subprocess.run(["xdotool", "windowmove", wid, str(x), str(y)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def toggle_stay_awake(self):
+        self.stay_awake = not self.stay_awake
+        self._rebuild_menu()
+        if self.current_serial:
+            mode = "true" if self.stay_awake else "false"
+            subprocess.run(["adb", "-s", self.current_serial, "shell", "svc", "power", "stayon", mode], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def toggle_rgb(self):
         self.enable_rgb = not self.enable_rgb
