@@ -144,6 +144,8 @@ class PhoneTrayApp:
                 ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirrorRGB", "--key", "skiptaskbarrule", "2"],
                 ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirrorRGB", "--key", "skipswitcher", "true"],
                 ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirrorRGB", "--key", "skipswitcherrule", "2"],
+                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirrorRGB", "--key", "above", "true"],
+                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirrorRGB", "--key", "aboverule", "2"],
                 ["qdbus6", "org.kde.KWin", "/KWin", "reconfigure"],
             ]
             for c in cmds:
