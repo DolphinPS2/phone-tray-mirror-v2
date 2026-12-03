@@ -38,6 +38,9 @@ def generate_pairing_session():
     img.save(qr_path)
     return service_name, password, qr_path
 
+_MAC_RE = re.compile(r"([0-9a-f]{2}:){5}[0-9a-f]{2}", re.IGNORECASE)
+_IPV4_RE = re.compile(r"^(\d{1,3}\.){3}\d{1,3}$")
+
 def get_lan_neighbors():
     # Читаем ARP-таблицу ядра Linux (IP -> MAC) — работает мгновенно без mDNS
     neighbors = {}
@@ -45,9 +48,13 @@ def get_lan_neighbors():
         out = subprocess.check_output(["ip", "neigh"], text=True, timeout=2)
         for line in out.splitlines():
             parts = line.split()
-            if len(parts) >= 5 and "." in parts[0] and ":" in parts[4]:
-                if parts[-1] not in ("FAILED", "INCOMPLETE"):
-                    neighbors[parts[0]] = parts[4].lower()
+            if not parts or parts[-1] in ("FAILED", "INCOMPLETE"):
+                continue
+            if not _IPV4_RE.match(parts[0]):
+                continue
+            m = _MAC_RE.search(line)
+            if m:
+                neighbors[parts[0]] = m.group(0).lower()
     except Exception:
         pass
     return neighbors
