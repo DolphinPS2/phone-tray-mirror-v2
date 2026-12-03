@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from PyQt6.QtCore import QTimer
 from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
@@ -22,6 +23,7 @@ class PhoneTrayApp:
         self.app.setQuitOnLastWindowClosed(False)
 
         self.scrcpy_proc = None
+        self._last_toggle = 0.0
         self.current_serial = ""
         self.window_visible = False
         self.frame_ready = False
@@ -196,6 +198,10 @@ class PhoneTrayApp:
         self._sync_overlay_visibility()
 
     def toggle_mirror(self):
+        now = time.monotonic()
+        if now - self._last_toggle < 0.45:
+            return
+        self._last_toggle = now
         data = mdns_qr.load_devices()
         active_id = data.get("active_id", "")
         if not active_id or active_id not in data.get("devices", {}):
@@ -296,7 +302,7 @@ class PhoneTrayApp:
         if self.scrcpy_proc and self.scrcpy_proc.poll() is None:
             self.scrcpy_proc.terminate()
         self.scrcpy_proc = None
-        self.window_visible = False
+        self._last_toggle = 0.0
         self.frame_ready = False
         self.last_tex = None
         self.rgb_overlay.hide()
