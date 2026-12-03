@@ -262,7 +262,15 @@ class PhoneTrayApp:
             if wid and shutil.which("xprop"):
                 subprocess.run(["xprop", "-id", wid, "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE", "_NET_WM_STATE_SKIP_TASKBAR,_NET_WM_STATE_SKIP_PAGER,_NET_WM_STATE_ABOVE"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-            if self.stay_awake:
+            is_focused = False
+            if wid and shutil.which("xdotool"):
+                try:
+                    f_id = subprocess.check_output(["xdotool", "getwindowfocus"], text=True, timeout=1).strip()
+                    is_focused = (f_id == wid)
+                except Exception:
+                    is_focused = False
+
+            if self.stay_awake or is_focused:
                 self.keepawake_counter += 1
                 if self.keepawake_counter % 8 == 1:
                     subprocess.run(["adb", "-s", self.current_serial, "shell", "input", "swipe", "1", "1", "1", "1", "1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
