@@ -46,8 +46,6 @@ class PhoneTrayApp:
         self.tray.activated.connect(self._on_tray_activated)
 
         self.menu = QMenu()
-        self.menu.aboutToShow.connect(self.rgb_overlay.hide)
-        self.menu.aboutToHide.connect(lambda: QTimer.singleShot(150, self._sync_overlay_visibility))
         atexit.register(self.force_disconnect)
         self.tray.setContextMenu(self.menu)
         self._rebuild_menu()
