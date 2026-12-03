@@ -2,6 +2,7 @@ from PyQt6.QtCore import Qt, QTimer, QRectF
 from PyQt6.QtGui import QPainter, QConicalGradient, QColor, QPen
 from PyQt6.QtWidgets import QWidget
 
+
 class RgbBorderOverlay(QWidget):
     def __init__(self):
         super().__init__()
@@ -12,7 +13,6 @@ class RgbBorderOverlay(QWidget):
             Qt.WindowType.FramelessWindowHint
             | Qt.WindowType.WindowStaysOnTopHint
             | Qt.WindowType.WindowTransparentForInput
-            | Qt.WindowType.BypassWindowManagerHint
             | Qt.WindowType.Tool
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)

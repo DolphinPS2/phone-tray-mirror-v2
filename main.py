@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import atexit
 import fcntl
 import os
 os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
@@ -43,6 +44,9 @@ class PhoneTrayApp:
         self.tray.activated.connect(self._on_tray_activated)
 
         self.menu = QMenu()
+        self.menu.aboutToShow.connect(self.rgb_overlay.hide)
+        self.menu.aboutToHide.connect(self._sync_overlay_visibility)
+        atexit.register(self.force_disconnect)
         self.tray.setContextMenu(self.menu)
         self._rebuild_menu()
         self.tray.show()
@@ -199,22 +203,7 @@ class PhoneTrayApp:
             return
 
         if self.scrcpy_proc and self.scrcpy_proc.poll() is None:
-            wid = self._find_window_id()
-            if self.window_visible:
-                if wid:
-                    subprocess.run(["xdotool", "windowunmap", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                self.window_visible = False
-                self.rgb_overlay.hide()
-            else:
-                if self.current_serial:
-                    subprocess.run(["adb", "-s", self.current_serial, "shell", "input", "keyevent", "224"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                if wid:
-                    subprocess.run(["xdotool", "windowmap", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                    subprocess.run(["xdotool", "windowraise", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                    subprocess.run(["xdotool", "windowactivate", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                self._apply_scrcpy_wm_state()
-                self.window_visible = True
-                self._sync_overlay_visibility()
+            self.force_disconnect()
             return
 
         resolved = mdns_qr.resolve_endpoint(active_id)
@@ -301,11 +290,7 @@ class PhoneTrayApp:
                 capture_output=True, text=True, timeout=2
             )
             if "mWakefulness=Asleep" in res.stdout or "mWakefulness=Dozing" in res.stdout or "mHoldingDisplaySuspendBlocker=false" in res.stdout:
-                wid = self._find_window_id()
-                if wid:
-                    subprocess.run(["xdotool", "windowunmap", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                self.window_visible = False
-                self.rgb_overlay.hide()
+                self.force_disconnect()
 
     def force_disconnect(self):
         if self.scrcpy_proc and self.scrcpy_proc.poll() is None:
