@@ -6,16 +6,6 @@
       <stop offset="70%" stop-color="#00ff88"/>
       <stop offset="100%" stop-color="#00aaff"/>
     </linearGradient>
-    <linearGradient id="screenBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#2563eb"/>
-      <stop offset="50%" stop-color="#4f46e5"/>
-      <stop offset="100%" stop-color="#7c3aed"/>
-    </linearGradient>
   </defs>
-  <rect x="16" y="2" width="96" height="124" rx="22" fill="url(#rgbBorder)"/>
-  <rect x="23" y="9" width="82" height="110" rx="16" fill="url(#screenBg)"/>
-  <rect x="50" y="15" width="28" height="5" rx="2.5" fill="#ffffff" fill-opacity="0.45"/>
-  <circle cx="64" cy="64" r="24" fill="#ffffff" fill-opacity="0.18"/>
-  <polygon points="57,51 77,64 57,77" fill="#ffffff"/>
-  <rect x="46" y="108" width="36" height="4.5" rx="2.25" fill="#ffffff" fill-opacity="0.6"/>
+  <rect x="20" y="6" width="88" height="116" rx="20" fill="none" stroke="url(#rgbBorder)" stroke-width="11"/>
 </svg>
