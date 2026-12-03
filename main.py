@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import os
+os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
 import shutil
 import subprocess
 import sys
@@ -215,7 +216,9 @@ class PhoneTrayApp:
             f"--window-width={w}",
             f"--window-height={h}",
         ]
-        self.scrcpy_proc = subprocess.Popen(args, stdout=log_f, stderr=subprocess.STDOUT)
+        env = os.environ.copy()
+        env["SDL_VIDEODRIVER"] = "x11"
+        self.scrcpy_proc = subprocess.Popen(args, stdout=log_f, stderr=subprocess.STDOUT, env=env)
         self._rebuild_menu()
 
     def _monitor_tick(self):
