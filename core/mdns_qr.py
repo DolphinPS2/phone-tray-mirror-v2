@@ -166,19 +166,32 @@ def provision_usb_devices():
         for line in out.splitlines()[1:]:
             if "\tdevice" in line and ":" not in line and "._adb-" not in line:
                 usb_serial = line.split("\t")[0].strip()
-                ip_out = subprocess.check_output(
-                    ["adb", "-s", usb_serial, "shell", "ip", "route"],
-                    stderr=subprocess.DEVNULL, text=True, timeout=3
-                )
-                m = re.search(r"src\s+(\d+\.\d+\.\d+\.\d+)", ip_out)
-                if m:
-                    ip = m.group(1)
+                ip = ""
+                try:
+                    ip_out = subprocess.check_output(
+                        ["adb", "-s", usb_serial, "shell", "ip", "route"],
+                        stderr=subprocess.DEVNULL, text=True, timeout=3
+                    )
+                    m = re.search(r"src\s+(\d+\.\d+\.\d+\.\d+)", ip_out)
+                    if m:
+                        ip = m.group(1)
+                except Exception:
+                    pass
+
+                if ip:
                     if f"{ip}:5555\tdevice" in out:
                         return register_connected_device(f"{ip}:5555", "")
                     subprocess.run(["adb", "-s", usb_serial, "tcpip", "5555"], capture_output=True, timeout=5)
-                    time.sleep(2.0)
-                    subprocess.run(["adb", "connect", f"{ip}:5555"], capture_output=True, timeout=4)
-                    return register_connected_device(f"{ip}:5555", "")
+                    time.sleep(1.5)
+                    c_res = subprocess.run(["adb", "connect", f"{ip}:5555"], capture_output=True, text=True, timeout=4)
+                    if "connected" in c_res.stdout:
+                        return register_connected_device(f"{ip}:5555", "")
+                    for c_inst, c_ip, c_port in scan_mdns_services("_adb-tls-connect._tcp"):
+                        if c_ip == ip:
+                            t_res = subprocess.run(["adb", "connect", f"{c_ip}:{c_port}"], capture_output=True, text=True, timeout=4)
+                            if "connected" in t_res.stdout:
+                                return register_connected_device(f"{c_ip}:{c_port}", c_inst.split("-")[1] if "-" in c_inst else "")
+
                 return register_connected_device(usb_serial, "")
     except Exception:
         pass
@@ -225,4 +238,16 @@ def resolve_endpoint(hw_id):
                 dev["last_ip"] = ip
                 save_devices(data)
                 return f"{ip}:{port}", dev
+
+    # 3. Fallback: если телефон подключён по USB-кабелю
+    try:
+        devs_out = subprocess.check_output(["adb", "devices"], text=True, timeout=2)
+        for line in devs_out.splitlines()[1:]:
+            if "\tdevice" in line and ":" not in line and "._adb-" not in line:
+                u_ser = line.split("\t")[0].strip()
+                aid = subprocess.check_output(["adb", "-s", u_ser, "shell", "settings", "get", "secure", "android_id"], stderr=subprocess.DEVNULL, text=True, timeout=2).strip()
+                if aid == hw_id:
+                    return u_ser, dev
+    except Exception:
+        pass
     return None
