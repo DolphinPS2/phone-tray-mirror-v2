@@ -5,7 +5,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
 import shutil
 import subprocess
 import sys
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import QTimer
 from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
