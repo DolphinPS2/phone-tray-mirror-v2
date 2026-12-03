@@ -332,21 +332,23 @@ class PhoneTrayApp:
             return
         x, y, w, h = geom
 
-        # Принудительно прижимаем окно scrcpy к правому-нижнему углу
         screen = self.app.primaryScreen().availableGeometry()
         dx = screen.x() + screen.width() - w - 12
         dy = screen.y() + screen.height() - h - 10
-        if x != dx or y != dy:
+
+        # Если окно не в углу, двигаем его АТОМАРНО через wmctrl
+        if (x, y) != (dx, dy):
             wid = self._find_window_id()
-            if wid and shutil.which("xdotool"):
+            if wid and shutil.which("wmctrl"):
                 try:
+                    wid_hex = "0x{:08x}".format(int(wid))
                     subprocess.run(
-                        ["xdotool", "windowmove", wid, str(dx), str(dy)],
+                        ["wmctrl", "-i", "-r", wid_hex, "-e", f"0,{dx},{dy},{w},{h}"],
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1
                     )
                 except Exception:
                     pass
-                x, y = dx, dy
+            x, y = dx, dy
 
         target = (x - self.rgb_overlay.border_size,
                   y - self.rgb_overlay.border_size,
@@ -354,6 +356,7 @@ class PhoneTrayApp:
                   h + self.rgb_overlay.border_size * 2)
         if self.rgb_overlay.geometry().getRect() != target:
             self.rgb_overlay.setGeometry(*target)
+
 
     def _border_tick(self):
         if self.window_visible and self.frame_ready:
