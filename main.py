@@ -239,6 +239,7 @@ class PhoneTrayApp:
         env = os.environ.copy()
         env["SDL_VIDEODRIVER"] = "x11"
         self.scrcpy_proc = subprocess.Popen(args, stdout=log_f, stderr=subprocess.STDOUT, env=env)
+        QTimer.singleShot(800, lambda: subprocess.run(["adb", "-s", serial, "shell", "input", "keyevent", "224"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
         self._rebuild_menu()
 
     def _monitor_tick(self):
