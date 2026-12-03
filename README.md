@@ -1,8 +1,8 @@
 <div align="center">
   <img src="assets/logo.png" width="96" height="96" alt="Phone Tray Mirror Logo">
   <h1>Phone Tray Mirror v3.0</h1>
-  <h3>Беспроводной мини-дисплей смартфона поверх окон Linux</h3>
-  <p><b>Wireless Android screen mirror & floating widget for Linux desktops (KDE Plasma, GNOME, XFCE, Hyprland)</b></p>
+  <h3>Экран смартфона в трее Linux</h3>
+  <p><b>Phone Screen in Your Linux Tray</b></p>
   <p><a href="#english">English</a> • <a href="#русский">Русский</a></p>
 </div>
 
