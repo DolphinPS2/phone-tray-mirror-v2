@@ -199,7 +199,7 @@ class PhoneTrayApp:
 
     def toggle_mirror(self):
         now = time.monotonic()
-        if now - self._last_toggle < 0.45:
+        if now - self._last_toggle < 1.2:
             return
         self._last_toggle = now
         data = mdns_qr.load_devices()
@@ -301,6 +301,7 @@ class PhoneTrayApp:
     def force_disconnect(self):
         if self.scrcpy_proc and self.scrcpy_proc.poll() is None:
             self.scrcpy_proc.terminate()
+        subprocess.run(["pkill", "-x", "scrcpy"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.scrcpy_proc = None
         self._last_toggle = 0.0
         self.frame_ready = False
