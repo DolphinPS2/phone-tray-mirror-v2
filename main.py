@@ -258,7 +258,7 @@ class PhoneTrayApp:
                 ["adb", "-s", self.current_serial, "shell", "dumpsys", "power"],
                 capture_output=True, text=True, timeout=2
             )
-            if "mWakefulness=Asleep" in res.stdout or "mWakefulness=Dozing" in res.stdout:
+            if "mWakefulness=Asleep" in res.stdout or "mWakefulness=Dozing" in res.stdout or "mHoldingDisplaySuspendBlocker=false" in res.stdout:
                 if wid:
                     subprocess.run(["xdotool", "windowunmap", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 self.window_visible = False
