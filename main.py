@@ -173,7 +173,7 @@ class PhoneTrayApp:
         self._log_border(f"menu_open | overlay_vis={self.rgb_overlay.isVisible()} geom={self.rgb_overlay.geometry().getRect()}")
         if self.rgb_overlay.isVisible():
             full = QRegion(self.rgb_overlay.rect())
-            cut = QRegion(QRect(0, max(0, self.rgb_overlay.height() - 320), 40, 320))
+            cut = QRegion(QRect(0, max(0, self.rgb_overlay.height() - 320), 220, 320))
             self.rgb_overlay.setMask(full.subtracted(cut))
             self._menu_masked = True
 
