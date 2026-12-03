@@ -6,15 +6,16 @@
       <stop offset="70%" stop-color="#00ff88"/>
       <stop offset="100%" stop-color="#00aaff"/>
     </linearGradient>
-    <linearGradient id="screenBg" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#141824"/>
-      <stop offset="100%" stop-color="#0b0e17"/>
+    <linearGradient id="screenBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="50%" stop-color="#4f46e5"/>
+      <stop offset="100%" stop-color="#7c3aed"/>
     </linearGradient>
   </defs>
-  <rect x="28" y="8" width="72" height="112" rx="16" fill="url(#rgbBorder)"/>
-  <rect x="33" y="13" width="62" height="102" rx="12" fill="url(#screenBg)"/>
-  <rect x="54" y="18" width="20" height="4" rx="2" fill="#2c354d"/>
-  <circle cx="64" cy="64" r="18" fill="none" stroke="url(#rgbBorder)" stroke-width="4"/>
-  <polygon points="59,55 74,64 59,73" fill="#ffffff"/>
-  <rect x="52" y="105" width="24" height="3.5" rx="1.75" fill="#4f5d80"/>
+  <rect x="16" y="2" width="96" height="124" rx="22" fill="url(#rgbBorder)"/>
+  <rect x="23" y="9" width="82" height="110" rx="16" fill="url(#screenBg)"/>
+  <rect x="50" y="15" width="28" height="5" rx="2.5" fill="#ffffff" fill-opacity="0.45"/>
+  <circle cx="64" cy="64" r="24" fill="#ffffff" fill-opacity="0.18"/>
+  <polygon points="57,51 77,64 57,77" fill="#ffffff"/>
+  <rect x="46" y="108" width="36" height="4.5" rx="2.25" fill="#ffffff" fill-opacity="0.6"/>
 </svg>
