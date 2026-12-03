@@ -39,15 +39,35 @@ class ManualCodeWorker(QThread):
         self.code = code
 
     def run(self):
+        candidates = []
+        if shutil.which("avahi-browse"):
+            try:
+                out = subprocess.check_output(["avahi-browse", "-t", "-r", "-p", "_adb-tls-pairing._tcp"], text=True, timeout=3)
+                for line in out.splitlines():
+                    if line.startswith("="):
+                        parts = line.split(";")
+                        if len(parts) >= 9 and "." in parts[7]:
+                            candidates.append((parts[7], int(parts[8])))
+            except Exception:
+                pass
         neighbors = mdns_qr.get_lan_neighbors()
-        open_ports = mdns_qr.find_open_adb_ports(list(neighbors.keys()), include_5555=False)
-        for ip, port in open_ports:
-            res = subprocess.run(["adb", "pair", f"{ip}:{port}", self.code], capture_output=True, text=True, timeout=3)
+        for ip, port in mdns_qr.find_open_adb_ports(list(neighbors.keys()), include_5555=False):
+            if (ip, port) not in candidates:
+                candidates.append((ip, port))
+
+        for ip, port in candidates:
+            try:
+                res = subprocess.run(["adb", "pair", f"{ip}:{port}", self.code], capture_output=True, text=True, timeout=6)
+            except Exception:
+                continue
             if res.returncode == 0 and "Successfully paired" in res.stdout:
                 time.sleep(1.0)
                 conn_ports = mdns_qr.find_open_adb_ports([ip], include_5555=True)
                 for c_ip, c_port in conn_ports:
-                    c_res = subprocess.run(["adb", "connect", f"{c_ip}:{c_port}"], capture_output=True, text=True, timeout=3)
+                    try:
+                        c_res = subprocess.run(["adb", "connect", f"{c_ip}:{c_port}"], capture_output=True, text=True, timeout=5)
+                    except Exception:
+                        continue
                     if "connected" in c_res.stdout:
                         hw_id, name = mdns_qr.register_connected_device(f"{c_ip}:{c_port}", "")
                         self.finished_pair.emit(True, hw_id, name)
