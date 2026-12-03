@@ -132,8 +132,8 @@ class PhoneTrayApp:
         return x, y, w, h
 
     def _find_window_id(self):
-        if shutil.which("kdotool"):
-            res = subprocess.run(["kdotool", "search", "--name", "^PhoneTrayMirror$"], capture_output=True, text=True)
+        if shutil.which("xdotool"):
+            res = subprocess.run(["xdotool", "search", "--name", "^PhoneTrayMirror$"], capture_output=True, text=True)
             lines = [l.strip() for l in res.stdout.splitlines() if l.strip()]
             if lines:
                 return lines[0]
@@ -169,16 +169,16 @@ class PhoneTrayApp:
             wid = self._find_window_id()
             if self.window_visible:
                 if wid:
-                    subprocess.run(["kdotool", "windowminimize", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    subprocess.run(["xdotool", "windowunmap", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 self.window_visible = False
                 self.rgb_overlay.hide()
             else:
                 if self.current_serial:
                     subprocess.run(["adb", "-s", self.current_serial, "shell", "input", "keyevent", "KEYCODE_WAKEUP"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 if wid:
-                    subprocess.run(["kdotool", "windowstate", "--remove", "HIDDEN", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                    subprocess.run(["kdotool", "windowraise", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                    subprocess.run(["kdotool", "windowactivate", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    subprocess.run(["xdotool", "windowmap", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    subprocess.run(["xdotool", "windowraise", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    subprocess.run(["xdotool", "windowactivate", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 self.window_visible = True
                 if self.enable_rgb and self.frame_ready:
                     self.rgb_overlay.show()
@@ -236,6 +236,9 @@ class PhoneTrayApp:
             with open("/tmp/phone-mirror-v2.log") as f:
                 if "INFO: Texture" in f.read():
                     self.frame_ready = True
+                    wid = self._find_window_id()
+                    if wid and shutil.which("xprop"):
+                        subprocess.run(["xprop", "-id", wid, "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE", "_NET_WM_STATE_SKIP_TASKBAR,_NET_WM_STATE_SKIP_PAGER,_NET_WM_STATE_ABOVE"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     if self.window_visible and self.enable_rgb:
                         self.rgb_overlay.show()
 
@@ -243,7 +246,7 @@ class PhoneTrayApp:
             wid = self._find_window_id()
             active_wid = ""
             if wid and shutil.which("kdotool"):
-                r = subprocess.run(["kdotool", "getactivewindow"], capture_output=True, text=True)
+                r = subprocess.run(["xdotool", "getactivewindow"], capture_output=True, text=True)
                 active_wid = r.stdout.strip()
             if wid and active_wid == wid:
                 self.keepawake_counter += 1
@@ -257,7 +260,7 @@ class PhoneTrayApp:
             )
             if "mWakefulness=Asleep" in res.stdout or "mWakefulness=Dozing" in res.stdout:
                 if wid:
-                    subprocess.run(["kdotool", "windowminimize", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    subprocess.run(["xdotool", "windowunmap", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 self.window_visible = False
                 self.rgb_overlay.hide()
 
