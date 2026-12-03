@@ -65,10 +65,10 @@ def find_open_adb_ports(target_ips, include_5555=True):
     for ip in target_ips:
         if include_5555:
             candidates.append((ip, 5555))
-        for p in range(30000, 49999):
+        for p in range(30000, 65536):
             candidates.append((ip, p))
     found = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=256) as ex:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=512) as ex:
         for res in ex.map(_check_port, candidates):
             if res:
                 found.append(res)
