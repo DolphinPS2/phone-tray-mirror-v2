@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
+import fcntl
 import os
 os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
-os.environ["QT_SCALE_FACTOR"] = "1"
 import shutil
 import subprocess
 import sys
@@ -26,7 +26,6 @@ class PhoneTrayApp:
         self.enable_rgb = True
         self.base_height = 640
         self.win_geom = (2188, 744, 360, 640)
-        self.keepawake_counter = 0
         self.keepawake_counter = 0
 
         self.rgb_overlay = RgbBorderOverlay()
@@ -150,6 +149,10 @@ class PhoneTrayApp:
         x, y, w, h = self._calc_geometry(dev.get("pw", 1080), dev.get("ph", 1920))
         self.win_geom = (x, y, w, h)
         self.rgb_overlay.sync_geometry(x, y, w, h)
+        wid = self._find_window_id()
+        if wid and shutil.which("xdotool"):
+            subprocess.run(["xdotool", "windowsize", wid, str(w), str(h)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run(["xdotool", "windowmove", wid, str(x), str(y)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def toggle_rgb(self):
         self.enable_rgb = not self.enable_rgb
@@ -244,17 +247,13 @@ class PhoneTrayApp:
                         self.rgb_overlay.show()
 
         if self.window_visible and self.current_serial:
-            wid = self._find_window_id()
-            active_wid = ""
-            if wid and shutil.which("kdotool"):
-                r = subprocess.run(["xdotool", "getactivewindow"], capture_output=True, text=True)
-                active_wid = r.stdout.strip()
-            if wid and active_wid == wid:
+            if self.rgb_overlay.geometry().contains(QCursor.pos()):
                 self.keepawake_counter += 1
                 if self.keepawake_counter % 8 == 1:
                     subprocess.run(["adb", "-s", self.current_serial, "shell", "input", "swipe", "1", "1", "1", "1", "1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 return
 
+            wid = self._find_window_id()
             res = subprocess.run(
                 ["adb", "-s", self.current_serial, "shell", "dumpsys", "power"],
                 capture_output=True, text=True, timeout=2
@@ -279,7 +278,6 @@ class PhoneTrayApp:
         self.app.quit()
 
 if __name__ == "__main__":
-    import fcntl
     _lock_fp = open("/tmp/phone-tray-mirror-v2.lock", "w")
     try:
         fcntl.flock(_lock_fp, fcntl.LOCK_EX | fcntl.LOCK_NB)
