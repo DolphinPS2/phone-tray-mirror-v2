@@ -247,13 +247,25 @@ class PhoneTrayApp:
                         self.rgb_overlay.show()
 
         if self.window_visible and self.current_serial:
-            if self.rgb_overlay.geometry().contains(QCursor.pos()):
+            wid = self._find_window_id()
+            cursor_inside = False
+            if wid and shutil.which("xdotool"):
+                try:
+                    m_out = subprocess.check_output(["xdotool", "getmouselocation", "--shell"], text=True, timeout=1)
+                    g_out = subprocess.check_output(["xdotool", "getwindowgeometry", "--shell", wid], text=True, timeout=1)
+                    mv = dict(line.split("=") for line in m_out.strip().splitlines() if "=" in line)
+                    gv = dict(line.split("=") for line in g_out.strip().splitlines() if "=" in line)
+                    mx, my = int(mv["X"]), int(mv["Y"])
+                    gx, gy, gw, gh = int(gv["X"]), int(gv["Y"]), int(gv["WIDTH"]), int(gv["HEIGHT"])
+                    cursor_inside = (gx <= mx <= gx + gw) and (gy <= my <= gy + gh)
+                except Exception:
+                    cursor_inside = False
+
+            if cursor_inside:
                 self.keepawake_counter += 1
                 if self.keepawake_counter % 8 == 1:
                     subprocess.run(["adb", "-s", self.current_serial, "shell", "input", "swipe", "1", "1", "1", "1", "1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 return
-
-            wid = self._find_window_id()
             res = subprocess.run(
                 ["adb", "-s", self.current_serial, "shell", "dumpsys", "power"],
                 capture_output=True, text=True, timeout=2
