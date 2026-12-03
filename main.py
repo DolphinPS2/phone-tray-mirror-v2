@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import sys
 import time
-from PyQt6.QtCore import QTimer
+from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
@@ -46,8 +46,8 @@ class PhoneTrayApp:
         self.tray.activated.connect(self._on_tray_activated)
 
         self.menu = QMenu()
-        self.menu.aboutToShow.connect(self.rgb_overlay.hide)
-        self.menu.aboutToHide.connect(self._sync_overlay_visibility)
+        self.menu.setWindowFlags(self.menu.windowFlags() | Qt.WindowType.BypassWindowManagerHint)
+        self.menu.aboutToShow.connect(lambda: QTimer.singleShot(10, self.menu.raise_))
         atexit.register(self.force_disconnect)
         self.tray.setContextMenu(self.menu)
         self._rebuild_menu()
