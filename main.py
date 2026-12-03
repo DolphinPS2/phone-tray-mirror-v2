@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import os
 os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
+os.environ["QT_SCALE_FACTOR"] = "1"
 import shutil
 import subprocess
 import sys
