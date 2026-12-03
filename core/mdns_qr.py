@@ -170,12 +170,14 @@ def provision_usb_devices():
         out = subprocess.check_output(["adb", "devices"], text=True, timeout=3)
         present = {l.split("\t")[0].strip() for l in out.splitlines()[1:] if "\tdevice" in l}
         _USB_TRIED.intersection_update(present)
+
         for line in out.splitlines()[1:]:
             if "\tdevice" in line and ":" not in line and "._adb-" not in line:
                 usb_serial = line.split("\t")[0].strip()
                 if usb_serial in _USB_TRIED:
                     return None
                 _USB_TRIED.add(usb_serial)
+
                 ip = ""
                 try:
                     ip_out = subprocess.check_output(
@@ -189,19 +191,28 @@ def provision_usb_devices():
                     pass
 
                 if ip:
-                    if f"{ip}:5555\tdevice" in out:
-                        return register_connected_device(f"{ip}:5555", "")
-                    subprocess.run(["adb", "-s", usb_serial, "tcpip", "5555"], capture_output=True, timeout=5)
-                    time.sleep(1.5)
-                    c_res = subprocess.run(["adb", "connect", f"{ip}:5555"], capture_output=True, text=True, timeout=4)
-                    if "connected" in c_res.stdout:
-                        return register_connected_device(f"{ip}:5555", "")
+                    # 1. Сначала проверяем, активен ли уже динамический TLS Wi-Fi порт (без сброса USB!)
                     for c_inst, c_ip, c_port in scan_mdns_services("_adb-tls-connect._tcp"):
                         if c_ip == ip:
                             t_res = subprocess.run(["adb", "connect", f"{c_ip}:{c_port}"], capture_output=True, text=True, timeout=4)
                             if "connected" in t_res.stdout:
-                                return register_connected_device(f"{c_ip}:{c_port}", c_inst.split("-")[1] if "-" in c_inst else "")
+                                prefix = c_inst.split("-")[1] if "-" in c_inst else ""
+                                return register_connected_device(f"{c_ip}:{c_port}", prefix)
 
+                    # 2. Если 5555 уже открыт — подключаемся сразу
+                    if f"{ip}:5555\tdevice" in out:
+                        return register_connected_device(f"{ip}:5555", "")
+
+                    # 3. Иначе включаем tcpip 5555 и ждём восстановления USB-интерфейса
+                    subprocess.run(["adb", "-s", usb_serial, "tcpip", "5555"], capture_output=True, timeout=5)
+                    subprocess.run(["adb", "-s", usb_serial, "wait-for-device"], capture_output=True, timeout=5)
+                    time.sleep(1.0)
+                    c_res = subprocess.run(["adb", "connect", f"{ip}:5555"], capture_output=True, text=True, timeout=4)
+                    if "connected" in c_res.stdout:
+                        return register_connected_device(f"{ip}:5555", "")
+
+                # 4. Прямое подключение по USB-кабелю, если Wi-Fi недоступен
+                subprocess.run(["adb", "-s", usb_serial, "wait-for-device"], capture_output=True, timeout=5)
                 return register_connected_device(usb_serial, "")
     except Exception:
         pass
