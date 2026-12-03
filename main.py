@@ -10,7 +10,7 @@ import sys
 import time
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtCore import QRect
-from PyQt6.QtGui import QAction, QIcon, QRegion
+from PyQt6.QtGui import QAction, QCursor, QIcon, QRegion
 from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from core import deps, mdns_qr
@@ -173,14 +173,16 @@ class PhoneTrayApp:
         self._log_border(f"menu_open | overlay_vis={self.rgb_overlay.isVisible()} geom={self.rgb_overlay.geometry().getRect()}")
         if self.rgb_overlay.isVisible():
             full = QRegion(self.rgb_overlay.rect())
-            # Вырезаем нижний левый угол рамки (зона всплывающего меню трея Plasma), оставляя остальную рамку видимой
             cut = QRegion(QRect(0, max(0, self.rgb_overlay.height() - 320), 40, 320))
             self.rgb_overlay.setMask(full.subtracted(cut))
+            self._menu_masked = True
 
     def _on_menu_close(self):
-        self._log_border("menu_close | clearMask")
-        self.rgb_overlay.clearMask()
-        self._sync_overlay_visibility()
+        if getattr(self, "_menu_masked", False):
+            self._log_border("menu_close | clearMask")
+            self.rgb_overlay.clearMask()
+            self._menu_masked = False
+            self._sync_overlay_visibility()
 
     def _sync_overlay_visibility(self):
         if self.window_visible and self.enable_rgb and self.frame_ready:
@@ -304,6 +306,12 @@ class PhoneTrayApp:
                         subprocess.run(["xdotool", "windowmove", wid, str(x), str(y)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     self._apply_scrcpy_wm_state()
                     self._sync_overlay_visibility()
+
+        if getattr(self, "_menu_masked", False):
+            g = self.rgb_overlay.geometry()
+            menu_zone = QRect(g.x() - 320, g.y() + g.height() - 340, 380, 420)
+            if not menu_zone.contains(QCursor.pos()):
+                self._on_menu_close()
 
         if self.window_visible and self.current_serial:
             if self.stay_awake:
