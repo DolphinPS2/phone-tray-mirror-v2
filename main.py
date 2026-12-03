@@ -25,6 +25,7 @@ class PhoneTrayApp:
         self.zoom_mode = False
         self.enable_rgb = True
         self.stay_awake = False
+        self.awake_tick = 0
         self.base_height = 640
         self.win_geom = (2188, 744, 360, 640)
 
@@ -261,6 +262,11 @@ class PhoneTrayApp:
                         self.rgb_overlay.raise_()
 
         if self.window_visible and self.current_serial:
+            if self.stay_awake:
+                self.awake_tick += 1
+                if self.awake_tick % 12 == 1:
+                    subprocess.run(["adb", "-s", self.current_serial, "shell", "input", "keyevent", "224", "259"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return
             wid = self._find_window_id()
             if wid and shutil.which("xprop"):
                 subprocess.run(["xprop", "-id", wid, "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE", "_NET_WM_STATE_SKIP_TASKBAR,_NET_WM_STATE_SKIP_PAGER,_NET_WM_STATE_ABOVE"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
