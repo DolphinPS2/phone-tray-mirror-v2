@@ -128,7 +128,7 @@ class PhoneTrayApp:
         w = (h * pw + ph // 2) // ph
         screen = self.app.primaryScreen().availableGeometry()
         x = screen.x() + screen.width() - w - 12
-        y = screen.y() + screen.height() - h - 54
+        y = screen.y() + screen.height() - h - 10
         return x, y, w, h
 
     def _find_window_id(self):
