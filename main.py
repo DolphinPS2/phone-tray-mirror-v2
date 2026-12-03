@@ -130,29 +130,6 @@ class PhoneTrayApp:
         y = screen.y() + screen.height() - h - 54
         return x, y, w, h
 
-    def _apply_kwin_rule_if_available(self, x, y, w, h):
-        if shutil.which("kwriteconfig6") and shutil.which("qdbus6"):
-            cmds = [
-                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirror", "--key", "position", f"{x},{y}"],
-                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirror", "--key", "positionrule", "2"],
-                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirror", "--key", "size", f"{w},{h}"],
-                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirror", "--key", "sizerule", "2"],
-                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirrorRGB", "--key", "Description", "PhoneTrayMirrorRGB"],
-                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirrorRGB", "--key", "title", "PhoneTrayMirrorRGB"],
-                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirrorRGB", "--key", "titlematch", "1"],
-                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirrorRGB", "--key", "position", f"{x-4},{y-4}"],
-                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirrorRGB", "--key", "positionrule", "2"],
-                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirrorRGB", "--key", "skiptaskbar", "true"],
-                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirrorRGB", "--key", "skiptaskbarrule", "2"],
-                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirrorRGB", "--key", "skipswitcher", "true"],
-                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirrorRGB", "--key", "skipswitcherrule", "2"],
-                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirrorRGB", "--key", "above", "true"],
-                ["kwriteconfig6", "--file", "kwinrulesrc", "--group", "PhoneTrayMirrorRGB", "--key", "aboverule", "2"],
-                ["qdbus6", "org.kde.KWin", "/KWin", "reconfigure"],
-            ]
-            for c in cmds:
-                subprocess.run(c, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
     def _find_window_id(self):
         if shutil.which("kdotool"):
             res = subprocess.run(["kdotool", "search", "--name", "^PhoneTrayMirror$"], capture_output=True, text=True)
@@ -170,7 +147,6 @@ class PhoneTrayApp:
             return
         x, y, w, h = self._calc_geometry(dev.get("pw", 1080), dev.get("ph", 1920))
         self.win_geom = (x, y, w, h)
-        self._apply_kwin_rule_if_available(x, y, w, h)
         self.rgb_overlay.sync_geometry(x, y, w, h)
 
     def toggle_rgb(self):
@@ -219,7 +195,6 @@ class PhoneTrayApp:
 
         x, y, w, h = self._calc_geometry(dev.get("pw", 1080), dev.get("ph", 1920))
         self.win_geom = (x, y, w, h)
-        self._apply_kwin_rule_if_available(x, y, w, h)
         self.rgb_overlay.sync_geometry(x, y, w, h)
 
         self.frame_ready = False
