@@ -25,6 +25,7 @@ class PhoneTrayApp:
         self.base_height = 640
         self.win_geom = (2188, 744, 360, 640)
         self.keepawake_counter = 0
+        self.keepawake_counter = 0
 
         self.rgb_overlay = RgbBorderOverlay()
         self.wizard = None
@@ -261,21 +262,22 @@ class PhoneTrayApp:
                         self.rgb_overlay.show()
 
         if self.window_visible and self.current_serial:
-            cx, cy = QCursor.pos().x(), QCursor.pos().y()
-            wx, wy, ww, wh = self.win_geom
-            cursor_inside = (wx <= cx <= wx + ww) and (wy <= cy <= wy + wh)
-            if cursor_inside:
+            wid = self._find_window_id()
+            active_wid = ""
+            if wid and shutil.which("kdotool"):
+                r = subprocess.run(["kdotool", "getactivewindow"], capture_output=True, text=True)
+                active_wid = r.stdout.strip()
+            if wid and active_wid == wid:
                 self.keepawake_counter += 1
-                if self.keepawake_counter % 10 == 0:
-                    subprocess.run(["adb", "-s", self.current_serial, "shell", "input", "keyevent", "KEYCODE_WAKEUP"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                if self.keepawake_counter % 8 == 1:
+                    subprocess.run(["adb", "-s", self.current_serial, "shell", "input", "swipe", "1", "1", "1", "1", "1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 return
 
             res = subprocess.run(
                 ["adb", "-s", self.current_serial, "shell", "dumpsys", "power"],
                 capture_output=True, text=True, timeout=2
             )
-            if "mWakefulness=Asleep" in res.stdout or "mWakefulness=Dozing" in res.stdout or "mHoldingDisplaySuspendBlocker=false" in res.stdout:
-                wid = self._find_window_id()
+            if "mWakefulness=Asleep" in res.stdout or "mWakefulness=Dozing" in res.stdout:
                 if wid:
                     subprocess.run(["kdotool", "windowminimize", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 self.window_visible = False
