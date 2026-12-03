@@ -24,6 +24,7 @@ class PhoneTrayApp:
         self.frame_ready = False
         self.zoom_mode = False
         self.enable_rgb = True
+        self.stay_awake = False
         self.base_height = 640
         self.win_geom = (2188, 744, 360, 640)
         self.keepawake_counter = 0
@@ -84,6 +85,12 @@ class PhoneTrayApp:
         rgb_act.setChecked(self.enable_rgb)
         rgb_act.triggered.connect(self.toggle_rgb)
         self.menu.addAction(rgb_act)
+
+        awake_act = QAction("☕ Не выключать экран (режим чтения)", self.menu)
+        awake_act.setCheckable(True)
+        awake_act.setChecked(self.stay_awake)
+        awake_act.triggered.connect(self.toggle_stay_awake)
+        self.menu.addAction(awake_act)
 
         if self.scrcpy_proc and self.scrcpy_proc.poll() is None:
             disc_act = QAction("⏹ Полностью отключить смартфон", self.menu)
@@ -153,6 +160,10 @@ class PhoneTrayApp:
         if wid and shutil.which("xdotool"):
             subprocess.run(["xdotool", "windowsize", wid, str(w), str(h)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             subprocess.run(["xdotool", "windowmove", wid, str(x), str(y)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def toggle_stay_awake(self):
+        self.stay_awake = not self.stay_awake
+        self._rebuild_menu()
 
     def toggle_rgb(self):
         self.enable_rgb = not self.enable_rgb
@@ -248,24 +259,15 @@ class PhoneTrayApp:
 
         if self.window_visible and self.current_serial:
             wid = self._find_window_id()
-            cursor_inside = False
-            if wid and shutil.which("xdotool"):
-                try:
-                    m_out = subprocess.check_output(["xdotool", "getmouselocation", "--shell"], text=True, timeout=1)
-                    g_out = subprocess.check_output(["xdotool", "getwindowgeometry", "--shell", wid], text=True, timeout=1)
-                    mv = dict(line.split("=") for line in m_out.strip().splitlines() if "=" in line)
-                    gv = dict(line.split("=") for line in g_out.strip().splitlines() if "=" in line)
-                    mx, my = int(mv["X"]), int(mv["Y"])
-                    gx, gy, gw, gh = int(gv["X"]), int(gv["Y"]), int(gv["WIDTH"]), int(gv["HEIGHT"])
-                    cursor_inside = (gx <= mx <= gx + gw) and (gy <= my <= gy + gh)
-                except Exception:
-                    cursor_inside = False
+            if wid and shutil.which("xprop"):
+                subprocess.run(["xprop", "-id", wid, "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE", "_NET_WM_STATE_SKIP_TASKBAR,_NET_WM_STATE_SKIP_PAGER,_NET_WM_STATE_ABOVE"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-            if cursor_inside:
+            if self.stay_awake:
                 self.keepawake_counter += 1
                 if self.keepawake_counter % 8 == 1:
                     subprocess.run(["adb", "-s", self.current_serial, "shell", "input", "swipe", "1", "1", "1", "1", "1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 return
+
             res = subprocess.run(
                 ["adb", "-s", self.current_serial, "shell", "dumpsys", "power"],
                 capture_output=True, text=True, timeout=2
