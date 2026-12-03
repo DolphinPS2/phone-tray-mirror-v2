@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import sys
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QAction, QIcon
+from PyQt6.QtGui import QAction, QCursor, QIcon
 from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from core import deps, mdns_qr
@@ -24,6 +24,7 @@ class PhoneTrayApp:
         self.enable_rgb = True
         self.base_height = 640
         self.win_geom = (2188, 744, 360, 640)
+        self.keepawake_counter = 0
 
         self.rgb_overlay = RgbBorderOverlay()
         self.wizard = None
@@ -260,6 +261,15 @@ class PhoneTrayApp:
                         self.rgb_overlay.show()
 
         if self.window_visible and self.current_serial:
+            cx, cy = QCursor.pos().x(), QCursor.pos().y()
+            wx, wy, ww, wh = self.win_geom
+            cursor_inside = (wx <= cx <= wx + ww) and (wy <= cy <= wy + wh)
+            if cursor_inside:
+                self.keepawake_counter += 1
+                if self.keepawake_counter % 10 == 0:
+                    subprocess.run(["adb", "-s", self.current_serial, "shell", "input", "keyevent", "KEYCODE_WAKEUP"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return
+
             res = subprocess.run(
                 ["adb", "-s", self.current_serial, "shell", "dumpsys", "power"],
                 capture_output=True, text=True, timeout=2
