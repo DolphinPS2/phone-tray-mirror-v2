@@ -56,6 +56,10 @@ class PhoneTrayApp:
         self.monitor_timer.timeout.connect(self._monitor_tick)
         self.monitor_timer.start(2000)
 
+        self.border_timer = QTimer()
+        self.border_timer.timeout.connect(self._border_tick)
+        self.border_timer.start(50)
+
         _, missing, _ = deps.get_missing_packages()
         devs = mdns_qr.load_devices().get("devices", {})
         if missing or not devs:
@@ -138,11 +142,19 @@ class PhoneTrayApp:
             self.toggle_zoom()
 
     def _calc_geometry(self, pw, ph):
-        h = int(round(self.base_height * 1.35)) if self.zoom_mode else self.base_height
-        w = (h * pw + ph // 2) // ph
+        # Пропорции сохраняем точно как у экрана — без чёрных полос.
+        # Ограничиваем ДЛИННУЮ сторону (обычный 640, zoom 864).
+        box = 864 if self.zoom_mode else 640
+        if pw > ph:
+            w = box
+            h = (box * ph + pw // 2) // pw
+        else:
+            h = box
+            w = (box * pw + ph // 2) // ph
         screen = self.app.primaryScreen().availableGeometry()
         x = screen.x() + screen.width() - w - 12
         y = screen.y() + screen.height() - h - 10
+        self._log_border(f"calc_geom | zoom={self.zoom_mode} pw={pw} ph={ph} box={box} -> x={x} y={y} w={w} h={h}")
         return x, y, w, h
 
     def _find_window_id(self):
@@ -168,30 +180,57 @@ class PhoneTrayApp:
             lf.write(f"{time.strftime('%H:%M:%S')} | {msg}\n")
 
     def _on_menu_open(self):
-        self.rgb_overlay.hide()
+        # Рамку не скрываем — она остаётся всегда. Меню пытаемся поднять сверху.
+        QTimer.singleShot(0, self._raise_menu)
+
+    def _raise_menu(self):
+        try:
+            self.menu.raise_()
+            self.menu.activateWindow()
+        except Exception:
+            pass
+        self._log_border("menu_open | menu raised, overlay kept visible")
 
     def _on_menu_close(self):
         self._sync_overlay_visibility()
+        self._log_border("menu_close | overlay synced")
 
     def _sync_overlay_visibility(self):
         if self.window_visible and self.enable_rgb and self.frame_ready:
             self.rgb_overlay.show()
+            self.rgb_overlay.raise_()
             self._log_border(f"sync_show | geom={self.rgb_overlay.geometry().getRect()}")
         else:
             self.rgb_overlay.hide()
             self._log_border("sync_hide")
 
+    def _current_texture(self):
+        try:
+            with open("/tmp/phone-mirror-v2.log") as f:
+                matches = re.findall(r"INFO: Texture.*?:\s*(\d+)x(\d+)", f.read())
+            if matches:
+                return int(matches[-1][0]), int(matches[-1][1])
+        except Exception:
+            pass
+        return None
+
     def toggle_zoom(self):
         self.zoom_mode = not self.zoom_mode
         self._rebuild_menu()
+        tex = self._current_texture()
+        self._log_border(f"toggle_zoom | zoom_mode={self.zoom_mode} tex_from_log={tex} last_tex_before={self.last_tex}")
+        if tex:
+            self.last_tex = tex
         data = mdns_qr.load_devices()
         dev = data.get("devices", {}).get(data.get("active_id", ""))
-        if not dev:
+        if not dev and not self.last_tex:
+            self._log_border("toggle_zoom | abort: no dev, no last_tex")
             return
         pw, ph = self.last_tex if self.last_tex else (dev.get("pw", 1080), dev.get("ph", 1920))
         x, y, w, h = self._calc_geometry(pw, ph)
         self.rgb_overlay.sync_geometry(x, y, w, h)
         wid = self._find_window_id()
+        self._log_border(f"toggle_zoom | wid={wid} target=({x},{y},{w},{h})")
         if wid and shutil.which("xdotool"):
             subprocess.run(["xdotool", "windowsize", wid, str(w), str(h)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             subprocess.run(["xdotool", "windowmove", wid, str(x), str(y)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -264,6 +303,68 @@ class PhoneTrayApp:
         QTimer.singleShot(800, lambda: subprocess.run(["adb", "-s", serial, "shell", "input", "keyevent", "224"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
         self._rebuild_menu()
 
+    def _scrcpy_geometry(self):
+        wid = self._find_window_id()
+        if not wid or not shutil.which("xwininfo"):
+            return None
+        try:
+            res = subprocess.run(
+                ["xwininfo", "-id", wid],
+                capture_output=True, text=True, timeout=1
+            )
+            out = res.stdout
+            def grab(key):
+                m = re.search(rf"{key}:\s*(-?\d+)", out)
+                return int(m.group(1)) if m else None
+            x = grab("Absolute upper-left X")
+            y = grab("Absolute upper-left Y")
+            w = grab("Width")
+            h = grab("Height")
+            if None in (x, y, w, h):
+                return None
+            return x, y, w, h
+        except Exception:
+            return None
+
+    def _sync_border_to_scrcpy(self):
+        geom = self._scrcpy_geometry()
+        if not geom:
+            return
+        x, y, w, h = geom
+
+        # Принудительно прижимаем окно scrcpy к правому-нижнему углу
+        screen = self.app.primaryScreen().availableGeometry()
+        dx = screen.x() + screen.width() - w - 12
+        dy = screen.y() + screen.height() - h - 10
+        if x != dx or y != dy:
+            wid = self._find_window_id()
+            if wid and shutil.which("xdotool"):
+                try:
+                    subprocess.run(
+                        ["xdotool", "windowmove", wid, str(dx), str(dy)],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1
+                    )
+                except Exception:
+                    pass
+                x, y = dx, dy
+
+        target = (x - self.rgb_overlay.border_size,
+                  y - self.rgb_overlay.border_size,
+                  w + self.rgb_overlay.border_size * 2,
+                  h + self.rgb_overlay.border_size * 2)
+        if self.rgb_overlay.geometry().getRect() != target:
+            self.rgb_overlay.setGeometry(*target)
+
+    def _border_tick(self):
+        if self.window_visible and self.frame_ready:
+            self._sync_border_to_scrcpy()
+            # Каждые ~500 мс поднимаем рамку — KWin иногда опускает её под scrcpy
+            self._raise_tick = getattr(self, "_raise_tick", 0) + 1
+            if self._raise_tick >= 10:
+                self._raise_tick = 0
+                if self.rgb_overlay.isVisible():
+                    self.rgb_overlay.raise_()
+
     def _monitor_tick(self):
         if not self.scrcpy_proc:
             return
@@ -281,19 +382,29 @@ class PhoneTrayApp:
                 matches = re.findall(r"INFO: Texture.*?:\s*(\d+)x(\d+)", f.read())
             if matches:
                 tw, th = int(matches[-1][0]), int(matches[-1][1])
+                if self.last_tex != (tw, th):
+                    old_pw, old_ph = self.last_tex if self.last_tex else (tw, th)
+                    orientation_changed = (old_pw > old_ph) != (tw > th)
+                    self._log_border(f"tex_changed | {self.last_tex} -> ({tw},{th}) orient_flip={orientation_changed}")
+                    self.last_tex = (tw, th)
+                    if orientation_changed and self.window_visible:
+                        x, y, w, h = self._calc_geometry(tw, th)
+                        self.rgb_overlay.sync_geometry(x, y, w, h)
+                        wid = self._find_window_id()
+                        if wid and shutil.which("xdotool"):
+                            subprocess.run(["xdotool", "windowsize", wid, str(w), str(h)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                            subprocess.run(["xdotool", "windowmove", wid, str(x), str(y)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 if not self.frame_ready:
                     self.frame_ready = True
-                    self._apply_scrcpy_wm_state()
-                    self._sync_overlay_visibility()
-                if self.last_tex != (tw, th):
-                    self.last_tex = (tw, th)
                     x, y, w, h = self._calc_geometry(tw, th)
                     self.rgb_overlay.sync_geometry(x, y, w, h)
                     wid = self._find_window_id()
                     if wid and shutil.which("xdotool"):
                         subprocess.run(["xdotool", "windowsize", wid, str(w), str(h)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                         subprocess.run(["xdotool", "windowmove", wid, str(x), str(y)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    self._log_border(f"first_frame | tex={tw}x{th} -> {w}x{h}")
                     self._apply_scrcpy_wm_state()
+                    self._sync_border_to_scrcpy()
                     self._sync_overlay_visibility()
 
         if self.window_visible and self.current_serial:
