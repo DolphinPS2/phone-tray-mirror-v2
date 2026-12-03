@@ -43,8 +43,6 @@ class PhoneTrayApp:
         self.tray.activated.connect(self._on_tray_activated)
 
         self.menu = QMenu()
-        self.menu.aboutToShow.connect(self.rgb_overlay.hide)
-        self.menu.aboutToHide.connect(self._sync_overlay_visibility)
         self.tray.setContextMenu(self.menu)
         self._rebuild_menu()
         self.tray.show()
@@ -150,22 +148,13 @@ class PhoneTrayApp:
                 return lines[0]
         return ""
 
-    def _apply_scrcpy_wm_state(self):
-        if shutil.which("xdotool") and shutil.which("xprop"):
-            ids = subprocess.run(["xdotool", "search", "--name", "PhoneTrayMirror"], capture_output=True, text=True).stdout.split()
-            for w_id in ids:
-                subprocess.run(
-                    ["xprop", "-id", w_id.strip(), "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE",
-                     "_NET_WM_STATE_SKIP_TASKBAR,_NET_WM_STATE_SKIP_PAGER"],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                )
-
-    def _sync_overlay_visibility(self):
-        if self.window_visible and self.enable_rgb and self.frame_ready:
-            self.rgb_overlay.show()
-            QTimer.singleShot(120, self.rgb_overlay.raise_)
-        else:
-            self.rgb_overlay.hide()
+    def _hide_container_from_taskbar(self):
+        if shutil.which("xprop") and self.rgb_overlay.isVisible():
+            subprocess.run(
+                ["xprop", "-id", str(int(self.rgb_overlay.winId())), "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE",
+                 "_NET_WM_STATE_SKIP_TASKBAR,_NET_WM_STATE_SKIP_PAGER"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            )
 
     def toggle_zoom(self):
         self.zoom_mode = not self.zoom_mode
@@ -178,11 +167,6 @@ class PhoneTrayApp:
         x, y, w, h = self._calc_geometry(pw, ph)
         self.win_geom = (x, y, w, h)
         self.rgb_overlay.sync_geometry(x, y, w, h)
-        wid = self._find_window_id()
-        if wid and shutil.which("xdotool"):
-            subprocess.run(["xdotool", "windowsize", wid, str(w), str(h)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            subprocess.run(["xdotool", "windowmove", wid, str(x), str(y)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        self._sync_overlay_visibility()
 
     def toggle_stay_awake(self):
         self.stay_awake = not self.stay_awake
@@ -191,7 +175,7 @@ class PhoneTrayApp:
     def toggle_rgb(self):
         self.enable_rgb = not self.enable_rgb
         self._rebuild_menu()
-        self._sync_overlay_visibility()
+        self.rgb_overlay.set_rgb_enabled(self.enable_rgb)
 
     def toggle_mirror(self):
         data = mdns_qr.load_devices()
@@ -201,22 +185,17 @@ class PhoneTrayApp:
             return
 
         if self.scrcpy_proc and self.scrcpy_proc.poll() is None:
-            wid = self._find_window_id()
             if self.window_visible:
-                if wid:
-                    subprocess.run(["xdotool", "windowunmap", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 self.window_visible = False
                 self.rgb_overlay.hide()
             else:
                 if self.current_serial:
                     subprocess.run(["adb", "-s", self.current_serial, "shell", "input", "keyevent", "224"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                if wid:
-                    subprocess.run(["xdotool", "windowmap", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                    subprocess.run(["xdotool", "windowraise", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                    subprocess.run(["xdotool", "windowactivate", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                QTimer.singleShot(250, self._apply_scrcpy_wm_state)
                 self.window_visible = True
-                self._sync_overlay_visibility()
+                self.rgb_overlay.show()
+                self.rgb_overlay.raise_()
+                self.rgb_overlay.activateWindow()
+                QTimer.singleShot(150, self._hide_container_from_taskbar)
             return
 
         resolved = mdns_qr.resolve_endpoint(active_id)
@@ -231,6 +210,7 @@ class PhoneTrayApp:
 
         x, y, w, h = self._calc_geometry(dev.get("pw", 1080), dev.get("ph", 1920))
         self.win_geom = (x, y, w, h)
+        self.rgb_overlay.clear_embedded()
         self.rgb_overlay.sync_geometry(x, y, w, h)
 
         self.frame_ready = False
@@ -265,6 +245,7 @@ class PhoneTrayApp:
             self.window_visible = False
             self.frame_ready = False
             self.last_tex = None
+            self.rgb_overlay.clear_embedded()
             self.rgb_overlay.hide()
             self._rebuild_menu()
             return
@@ -275,20 +256,18 @@ class PhoneTrayApp:
             if matches:
                 tw, th = int(matches[-1][0]), int(matches[-1][1])
                 if not self.frame_ready:
-                    self.frame_ready = True
-                    QTimer.singleShot(250, self._apply_scrcpy_wm_state)
-                    self._sync_overlay_visibility()
+                    wid = self._find_window_id()
+                    if wid:
+                        self.frame_ready = True
+                        self.rgb_overlay.embed_window(wid)
+                        if self.window_visible:
+                            self.rgb_overlay.show()
+                            QTimer.singleShot(150, self._hide_container_from_taskbar)
                 if self.last_tex != (tw, th):
                     self.last_tex = (tw, th)
                     x, y, w, h = self._calc_geometry(tw, th)
                     self.win_geom = (x, y, w, h)
                     self.rgb_overlay.sync_geometry(x, y, w, h)
-                    wid = self._find_window_id()
-                    if wid and shutil.which("xdotool"):
-                        subprocess.run(["xdotool", "windowsize", wid, str(w), str(h)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                        subprocess.run(["xdotool", "windowmove", wid, str(x), str(y)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                    QTimer.singleShot(250, self._apply_scrcpy_wm_state)
-                    self._sync_overlay_visibility()
 
         if self.window_visible and self.current_serial:
             if self.stay_awake:
@@ -302,9 +281,6 @@ class PhoneTrayApp:
                 capture_output=True, text=True, timeout=2
             )
             if "mWakefulness=Asleep" in res.stdout or "mWakefulness=Dozing" in res.stdout or "mHoldingDisplaySuspendBlocker=false" in res.stdout:
-                wid = self._find_window_id()
-                if wid:
-                    subprocess.run(["xdotool", "windowunmap", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 self.window_visible = False
                 self.rgb_overlay.hide()
 
@@ -315,6 +291,7 @@ class PhoneTrayApp:
         self.window_visible = False
         self.frame_ready = False
         self.last_tex = None
+        self.rgb_overlay.clear_embedded()
         self.rgb_overlay.hide()
         self._rebuild_menu()
 
