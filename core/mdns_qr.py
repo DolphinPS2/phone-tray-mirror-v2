@@ -168,20 +168,27 @@ _USB_TRIED = set()
 def provision_usb_devices():
     try:
         out = subprocess.check_output(["adb", "devices"], text=True, timeout=3)
-        present = {l.split("\t")[0].strip() for l in out.splitlines()[1:] if "\tdevice" in l}
+        lines = [l.strip() for l in out.splitlines()[1:] if "\tdevice" in l]
+        present = {l.split("\t")[0].strip() for l in lines}
         _USB_TRIED.intersection_update(present)
 
-        for line in out.splitlines()[1:]:
-            if "\tdevice" in line and ":" not in line and "._adb-" not in line:
-                usb_serial = line.split("\t")[0].strip()
-                if usb_serial in _USB_TRIED:
-                    return None
-                _USB_TRIED.add(usb_serial)
+        for serial in present:
+            if ":" not in serial and "._adb-" not in serial:
+                if serial in _USB_TRIED:
+                    continue
 
+                # 1. Если в adb devices уже есть беспроводной TLS-канал для этого серийника — берём его сразу
+                tls_match = next((s for s in present if s.startswith(f"adb-{serial}-")), "")
+                if tls_match:
+                    res = register_connected_device(tls_match, serial)
+                    _USB_TRIED.add(serial)
+                    return res
+
+                # 2. Пробуем узнать Wi-Fi IP телефона
                 ip = ""
                 try:
                     ip_out = subprocess.check_output(
-                        ["adb", "-s", usb_serial, "shell", "ip", "route"],
+                        ["adb", "-s", serial, "shell", "ip", "route"],
                         stderr=subprocess.DEVNULL, text=True, timeout=3
                     )
                     m = re.search(r"src\s+(\d+\.\d+\.\d+\.\d+)", ip_out)
@@ -190,30 +197,15 @@ def provision_usb_devices():
                 except Exception:
                     pass
 
-                if ip:
-                    # 1. Сначала проверяем, активен ли уже динамический TLS Wi-Fi порт (без сброса USB!)
-                    for c_inst, c_ip, c_port in scan_mdns_services("_adb-tls-connect._tcp"):
-                        if c_ip == ip:
-                            t_res = subprocess.run(["adb", "connect", f"{c_ip}:{c_port}"], capture_output=True, text=True, timeout=4)
-                            if "connected" in t_res.stdout:
-                                prefix = c_inst.split("-")[1] if "-" in c_inst else ""
-                                return register_connected_device(f"{c_ip}:{c_port}", prefix)
+                if ip and f"{ip}:5555" in present:
+                    res = register_connected_device(f"{ip}:5555", serial)
+                    _USB_TRIED.add(serial)
+                    return res
 
-                    # 2. Если 5555 уже открыт — подключаемся сразу
-                    if f"{ip}:5555\tdevice" in out:
-                        return register_connected_device(f"{ip}:5555", "")
-
-                    # 3. Иначе включаем tcpip 5555 и ждём восстановления USB-интерфейса
-                    subprocess.run(["adb", "-s", usb_serial, "tcpip", "5555"], capture_output=True, timeout=5)
-                    subprocess.run(["adb", "-s", usb_serial, "wait-for-device"], capture_output=True, timeout=5)
-                    time.sleep(1.0)
-                    c_res = subprocess.run(["adb", "connect", f"{ip}:5555"], capture_output=True, text=True, timeout=4)
-                    if "connected" in c_res.stdout:
-                        return register_connected_device(f"{ip}:5555", "")
-
-                # 4. Прямое подключение по USB-кабелю, если Wi-Fi недоступен
-                subprocess.run(["adb", "-s", usb_serial, "wait-for-device"], capture_output=True, timeout=5)
-                return register_connected_device(usb_serial, "")
+                # 3. Регистрируем напрямую по USB-серийнику (работает мгновенно без сброса интерфейса)
+                res = register_connected_device(serial, serial)
+                _USB_TRIED.add(serial)
+                return res
     except Exception:
         pass
     return None
@@ -227,14 +219,20 @@ def resolve_endpoint(hw_id):
     last_ip = dev.get("last_ip", "")
     saved_mac = dev.get("mac", "")
 
-    # 0. Если IP:5555 уже подключён в adb devices — используем сразу
-    if last_ip:
-        try:
-            devs_out = subprocess.check_output(["adb", "devices"], text=True, timeout=2)
-            if f"{last_ip}:5555\tdevice" in devs_out:
-                return f"{last_ip}:5555", dev
-        except Exception:
-            pass
+    # 0. Проверяем уже активные подключения в adb devices (TLS, IP:5555 или USB)
+    try:
+        devs_out = subprocess.check_output(["adb", "devices"], text=True, timeout=2)
+        active = [l.split("\t")[0].strip() for l in devs_out.splitlines()[1:] if "\tdevice" in l]
+        if prefix:
+            for s in active:
+                if s.startswith(f"adb-{prefix}-"):
+                    return s, dev
+        if last_ip and f"{last_ip}:5555" in active:
+            return f"{last_ip}:5555", dev
+        if prefix and prefix in active:
+            return prefix, dev
+    except Exception:
+        pass
 
     # 1. mDNS поиск
     for inst, ip, port in scan_mdns_services("_adb-tls-connect._tcp"):
@@ -243,7 +241,7 @@ def resolve_endpoint(hw_id):
             save_devices(data)
             return f"{ip}:{port}", dev
 
-    # 2. Поиск по неизменному MAC-адресу в ARP-таблице (если роутер поменял IP)
+    # 2. Поиск по неизменному MAC-адресу в ARP-таблице
     neighbors = get_lan_neighbors()
     target_ip = last_ip
     if saved_mac:
@@ -259,16 +257,4 @@ def resolve_endpoint(hw_id):
                 dev["last_ip"] = ip
                 save_devices(data)
                 return f"{ip}:{port}", dev
-
-    # 3. Fallback: если телефон подключён по USB-кабелю
-    try:
-        devs_out = subprocess.check_output(["adb", "devices"], text=True, timeout=2)
-        for line in devs_out.splitlines()[1:]:
-            if "\tdevice" in line and ":" not in line and "._adb-" not in line:
-                u_ser = line.split("\t")[0].strip()
-                aid = subprocess.check_output(["adb", "-s", u_ser, "shell", "settings", "get", "secure", "android_id"], stderr=subprocess.DEVNULL, text=True, timeout=2).strip()
-                if aid == hw_id:
-                    return u_ser, dev
-    except Exception:
-        pass
     return None
