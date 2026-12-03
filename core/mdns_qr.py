@@ -164,19 +164,20 @@ def provision_usb_devices():
     try:
         out = subprocess.check_output(["adb", "devices"], text=True, timeout=3)
         for line in out.splitlines()[1:]:
-            if "\tdevice" in line and ":" not in line:
+            if "\tdevice" in line and ":" not in line and "._adb-" not in line:
                 usb_serial = line.split("\t")[0].strip()
-                subprocess.run(["adb", "-s", usb_serial, "tcpip", "5555"], capture_output=True, timeout=5)
-                time.sleep(1.2)
                 ip_out = subprocess.check_output(
                     ["adb", "-s", usb_serial, "shell", "ip", "route"],
                     stderr=subprocess.DEVNULL, text=True, timeout=3
                 )
                 m = re.search(r"src\s+(\d+\.\d+\.\d+\.\d+)", ip_out)
+                subprocess.run(["adb", "-s", usb_serial, "tcpip", "5555"], capture_output=True, timeout=5)
+                time.sleep(2.0)
                 if m:
                     ip = m.group(1)
                     subprocess.run(["adb", "connect", f"{ip}:5555"], capture_output=True, timeout=4)
                     return register_connected_device(f"{ip}:5555", "")
+                return register_connected_device(usb_serial, "")
     except Exception:
         pass
     return None
