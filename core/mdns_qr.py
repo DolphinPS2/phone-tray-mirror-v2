@@ -160,12 +160,17 @@ def try_pair_from_mdns(expected_service, password):
                         return register_connected_device(f"{c_ip}:{c_port}", "")
     return None
 
+_USB_TRIED = set()
+
 def provision_usb_devices():
     try:
         out = subprocess.check_output(["adb", "devices"], text=True, timeout=3)
         for line in out.splitlines()[1:]:
             if "\tdevice" in line and ":" not in line and "._adb-" not in line:
                 usb_serial = line.split("\t")[0].strip()
+                if usb_serial in _USB_TRIED:
+                    return register_connected_device(usb_serial, "")
+                _USB_TRIED.add(usb_serial)
                 ip = ""
                 try:
                     ip_out = subprocess.check_output(
