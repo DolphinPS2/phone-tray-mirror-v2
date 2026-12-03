@@ -264,7 +264,7 @@ class PhoneTrayApp:
                 ["adb", "-s", self.current_serial, "shell", "dumpsys", "power"],
                 capture_output=True, text=True, timeout=2
             )
-            if "mWakefulness=Asleep" in res.stdout or "mWakefulness=Dozing" in res.stdout:
+            if "mWakefulness=Asleep" in res.stdout or "mWakefulness=Dozing" in res.stdout or "mHoldingDisplaySuspendBlocker=false" in res.stdout:
                 wid = self._find_window_id()
                 if wid:
                     subprocess.run(["kdotool", "windowminimize", wid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
