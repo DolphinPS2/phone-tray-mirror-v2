@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QAction, QCursor, QIcon
+from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from core import deps, mdns_qr
@@ -24,18 +24,15 @@ class PhoneTrayApp:
         self.frame_ready = False
         self.zoom_mode = False
         self.enable_rgb = True
-        self.stay_awake = False
         self.base_height = 640
         self.win_geom = (2188, 744, 360, 640)
-        self.keepawake_counter = 0
 
         self.rgb_overlay = RgbBorderOverlay()
         self.wizard = None
 
         self.tray = QSystemTrayIcon()
-        icon = QIcon.fromTheme("smartphone")
-        if icon.isNull():
-            icon = QIcon.fromTheme("phone")
+        icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "icon.svg")
+        icon = QIcon(icon_path) if os.path.exists(icon_path) else QIcon.fromTheme("smartphone")
         self.tray.setIcon(icon)
         self.tray.setToolTip("Phone Tray Mirror — Нажмите для подключения")
         self.tray.activated.connect(self._on_tray_activated)
@@ -85,12 +82,6 @@ class PhoneTrayApp:
         rgb_act.setChecked(self.enable_rgb)
         rgb_act.triggered.connect(self.toggle_rgb)
         self.menu.addAction(rgb_act)
-
-        awake_act = QAction("☕ Не выключать экран (режим чтения)", self.menu)
-        awake_act.setCheckable(True)
-        awake_act.setChecked(self.stay_awake)
-        awake_act.triggered.connect(self.toggle_stay_awake)
-        self.menu.addAction(awake_act)
 
         if self.scrcpy_proc and self.scrcpy_proc.poll() is None:
             disc_act = QAction("⏹ Полностью отключить смартфон", self.menu)
@@ -160,10 +151,6 @@ class PhoneTrayApp:
         if wid and shutil.which("xdotool"):
             subprocess.run(["xdotool", "windowsize", wid, str(w), str(h)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             subprocess.run(["xdotool", "windowmove", wid, str(x), str(y)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-    def toggle_stay_awake(self):
-        self.stay_awake = not self.stay_awake
-        self._rebuild_menu()
 
     def toggle_rgb(self):
         self.enable_rgb = not self.enable_rgb
@@ -251,9 +238,10 @@ class PhoneTrayApp:
             with open("/tmp/phone-mirror-v2.log") as f:
                 if "INFO: Texture" in f.read():
                     self.frame_ready = True
-                    wid = self._find_window_id()
-                    if wid and shutil.which("xprop"):
-                        subprocess.run(["xprop", "-id", wid, "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE", "_NET_WM_STATE_SKIP_TASKBAR,_NET_WM_STATE_SKIP_PAGER,_NET_WM_STATE_ABOVE"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    if shutil.which("xdotool") and shutil.which("xprop"):
+                        ids = subprocess.run(["xdotool", "search", "--class", "scrcpy"], capture_output=True, text=True).stdout.split()
+                        for w_item in ids:
+                            subprocess.run(["xprop", "-id", w_item.strip(), "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE", "_NET_WM_STATE_SKIP_TASKBAR,_NET_WM_STATE_SKIP_PAGER,_NET_WM_STATE_ABOVE"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     if self.window_visible and self.enable_rgb:
                         self.rgb_overlay.show()
 
@@ -261,20 +249,6 @@ class PhoneTrayApp:
             wid = self._find_window_id()
             if wid and shutil.which("xprop"):
                 subprocess.run(["xprop", "-id", wid, "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE", "_NET_WM_STATE_SKIP_TASKBAR,_NET_WM_STATE_SKIP_PAGER,_NET_WM_STATE_ABOVE"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-            is_focused = False
-            if wid and shutil.which("xdotool"):
-                try:
-                    f_id = subprocess.check_output(["xdotool", "getwindowfocus"], text=True, timeout=1).strip()
-                    is_focused = (f_id == wid)
-                except Exception:
-                    is_focused = False
-
-            if self.stay_awake or is_focused:
-                self.keepawake_counter += 1
-                if self.keepawake_counter % 8 == 1:
-                    subprocess.run(["adb", "-s", self.current_serial, "shell", "input", "swipe", "1", "1", "1", "1", "1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                return
 
             res = subprocess.run(
                 ["adb", "-s", self.current_serial, "shell", "dumpsys", "power"],
