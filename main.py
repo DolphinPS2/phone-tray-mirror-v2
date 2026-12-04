@@ -36,7 +36,7 @@ def _bootstrap_modern_adb():
 
     zip_path = "/tmp/pt-modern.zip"
     try:
-        urllib.request.urlretrieve("https://google.complatform-tools-latest-linux.zip", zip_path)
+        urllib.request.urlretrieve("https://dl.google.com/android/repository/platform-tools-latest-linux.zip", zip_path)
         with zipfile.ZipFile(zip_path, "r") as zf:
             for member in ("platform-tools/adb", "platform-tools/lib64/libc++.so"):
                 if member in zf.namelist():
@@ -258,6 +258,7 @@ class PhoneTrayApp:
                     )
 
     def _log_border(self, msg):
+        if "--debug" not in __import__("sys").argv: return
         with open("/tmp/rgb-border-debug.log", "a") as lf:
             lf.write(f"{time.strftime('%H:%M:%S')} | {msg}\n")
 
@@ -288,7 +289,7 @@ class PhoneTrayApp:
 
     def _current_texture(self):
         try:
-            with open("/tmp/phone-mirror-v2.log") as f:
+            with open(os.environ.get("XDG_RUNTIME_DIR", "/tmp") + "/phone-mirror-v2.log") as f:
                 matches = re.findall(r"INFO: Texture.*?:\s*(\d+)x(\d+)", f.read())
             if matches:
                 return int(matches[-1][0]), int(matches[-1][1])
@@ -363,7 +364,7 @@ class PhoneTrayApp:
         self.frame_ready = False
         self.last_tex = None
         self.window_visible = True
-        log_f = open("/tmp/phone-mirror-v2.log", "w")
+        log_f = open(os.environ.get("XDG_RUNTIME_DIR", "/tmp") + "/phone-mirror-v2.log", "w")
         args = [
             "stdbuf", "-oL", "scrcpy",
             "-s", serial,
@@ -457,8 +458,8 @@ class PhoneTrayApp:
             self._rebuild_menu()
             return
 
-        if os.path.exists("/tmp/phone-mirror-v2.log"):
-            with open("/tmp/phone-mirror-v2.log") as f:
+        if os.path.exists(os.environ.get("XDG_RUNTIME_DIR", "/tmp") + "/phone-mirror-v2.log"):
+            with open(os.environ.get("XDG_RUNTIME_DIR", "/tmp") + "/phone-mirror-v2.log") as f:
                 matches = re.findall(r"INFO: Texture.*?:\s*(\d+)x(\d+)", f.read())
             if matches:
                 tw, th = int(matches[-1][0]), int(matches[-1][1])
@@ -535,7 +536,7 @@ class PhoneTrayApp:
 
 
 if __name__ == "__main__":
-    _lock_fp = open("/tmp/phone-tray-mirror-v2.lock", "w")
+    _lock_fp = open(os.environ.get("XDG_RUNTIME_DIR", "/tmp") + "/phone-tray-mirror-v2.lock", "w")
     try:
         fcntl.flock(_lock_fp, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:

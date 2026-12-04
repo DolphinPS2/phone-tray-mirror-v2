@@ -50,6 +50,6 @@ if ! python3 -c "import qrcode, PyQt6" 2>/dev/null; then
     python3 -m pip install --user --break-system-packages qrcode pillow PyQt6 2>/dev/null || python3 -m pip install --user qrcode pillow PyQt6
 fi
 
-pkill -f "phone-tray-mirror/main.py" 2>/dev/null || true
+pkill -f "[p]hone-tray-mirror/main.py" 2>/dev/null || true
 nohup "$BIN_DIR/phone-tray-mirror" >/dev/null 2>&1 &
 echo "✅ Установка завершена! Программа запущена в системном трее."
