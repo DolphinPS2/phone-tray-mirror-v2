@@ -110,6 +110,12 @@ class PairingWizard(QDialog):
         self.deps_banner.clicked.connect(self._install_deps)
         layout.addWidget(self.deps_banner)
 
+        self.fw_banner = QPushButton("🛡 Разрешить mDNS в файрволе (нужно для подключения по QR-коду)")
+        self.fw_banner.setStyleSheet("background:#f0ad4e; color:black; font-weight:bold; padding:8px; border-radius:6px;")
+        self.fw_banner.clicked.connect(self._allow_mdns_firewall)
+        layout.addWidget(self.fw_banner)
+        self._refresh_banners()
+
 
         tabs = QTabWidget()
         self._tabs = tabs
@@ -180,6 +186,7 @@ class PairingWizard(QDialog):
     def _on_tab_changed(self, index):
         if index == 2:
             self.deps_banner.setVisible(False)
+            self.fw_banner.setVisible(False)
             # Не вызываем provision_usb_devices здесь напрямую! 
             # Фоновый поток (BackgroundPairWorker) уже делает это без зависаний.
             self._restart_qr_worker()
@@ -197,6 +204,7 @@ class PairingWizard(QDialog):
     def _refresh_banners(self):
         _, missing, _ = deps.get_missing_packages()
         self.deps_banner.setVisible(len(missing) > 0)
+        self.fw_banner.setVisible(self._is_mdns_blocked_by_firewalld())
 
     def _install_deps(self):
         self.deps_banner.setEnabled(False)

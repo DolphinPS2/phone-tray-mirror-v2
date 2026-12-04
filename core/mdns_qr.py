@@ -34,7 +34,7 @@ def generate_pairing_session():
     password = "".join(random.choices(string.digits, k=6))
     qr_payload = f"WIFI:T:ADB;S:{service_name};P:{password};;"
     img = qrcode.make(qr_payload)
-    qr_path = "/tmp/phone-tray-qr.png"
+    qr_path = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or os.path.expanduser("~/.cache"), "phone-tray-qr.png")
     img.save(qr_path)
     return service_name, password, qr_path
 
@@ -64,7 +64,7 @@ ADB_PORT_RANGE = range(35000, 50001)
 def _check_port(ip_port):
     ip, port = ip_port
     try:
-        with socket.create_connection((ip, port), timeout=0.15):
+        with socket.create_connection((ip, port), timeout=0.08):
             return (ip, port)
     except Exception:
         return None
@@ -77,7 +77,7 @@ def find_open_adb_ports(target_ips, include_5555=True):
         for p in ADB_PORT_RANGE:
             candidates.append((ip, p))
     found = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=128) as ex:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=256) as ex:
         for res in ex.map(_check_port, candidates):
             if res:
                 found.append(res)
