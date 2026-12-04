@@ -1,0 +1,35 @@
+# Maintainer: DolphinPS2 <dolphinps2@://github.com>
+pkgname=phone-tray-mirror
+pkgver=3.0.1
+pkgrel=1
+pkgdesc="Wireless Android screen mirror & floating widget for Linux desktops with animated ARGB border"
+arch=('any')
+url="https://github.com/DolphinPS2/phone-tray-mirror-v2"
+license=('MIT')
+depends=('python' 'python-pyqt6' 'python-qrcode' 'python-pillow' 'scrcpy' 'android-tools' 'avahi' 'xdotool' 'xorg-xwininfo' 'xorg-xprop' 'wmctrl')
+source=("${pkgname}-${pkgver}.tar.gz::https://github.com/DolphinPS2/phone-tray-mirror-v2/archive/refs/tags/v${pkgver}.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+    cd "${srcdir}/phone-tray-mirror-v2-${pkgver}"
+    install -dm755 "${pkgdir}/usr/share/${pkgname}"
+    cp -r main.py core ui assets "${pkgdir}/usr/share/${pkgname}/"
+
+    install -dm755 "${pkgdir}/usr/bin"
+    printf '#!/bin/sh\nexec python3 /usr/share/phone-tray-mirror/main.py "$@"\n' > "${pkgdir}/usr/bin/${pkgname}"
+    chmod 755 "${pkgdir}/usr/bin/${pkgname}"
+
+    install -Dm644 assets/icon.svg "${pkgdir}/usr/share/icons/hicolor/scalable/apps/${pkgname}.svg"
+    install -dm755 "${pkgdir}/usr/share/applications"
+    cat << 'DESKTOP' > "${pkgdir}/usr/share/applications/${pkgname}.desktop"
+[Desktop Entry]
+Name=Phone Tray Mirror
+Comment=Wireless Android screen mirror & floating widget
+Exec=phone-tray-mirror
+Icon=phone-tray-mirror
+Terminal=false
+Type=Application
+Categories=Utility;
+DESKTOP
+}
+sha256sums=('b9b02ffbb56144376b9d3051bf6483a41b2f1f017e95dee03836f68211e50746')
