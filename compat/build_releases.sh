@@ -54,12 +54,16 @@ cp -r "$SRC_DIR/main.py" "$SRC_DIR/core" "$SRC_DIR/ui" "$SRC_DIR/assets" "$SRC_D
 
 cat > "$DEB_ROOT/usr/bin/phone-tray-mirror" << 'BIN'
 #!/usr/bin/env bash
+USER_DIR="$HOME/.local/share/phone-tray-mirror"
+[ -d "$USER_DIR/scrcpy-bin" ] && export PATH="$USER_DIR/scrcpy-bin:$PATH"
 export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
 export SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-x11}"
-if ! python3 -c "import PyQt6, qrcode, PIL" >/dev/null 2>&1 || ! command -v adb >/dev/null 2>&1 || ! command -v scrcpy >/dev/null 2>&1; then
+PY_EXEC="python3"
+[ -x "$USER_DIR/venv/bin/python" ] && PY_EXEC="$USER_DIR/venv/bin/python"
+if ! "$PY_EXEC" -c "import PyQt6, qrcode, PIL" >/dev/null 2>&1 || ! command -v adb >/dev/null 2>&1 || ! command -v scrcpy >/dev/null 2>&1; then
     exec /usr/share/phone-tray-mirror/compat/install_universal.sh
 fi
-exec python3 /usr/share/phone-tray-mirror/main.py "$@"
+exec "$PY_EXEC" /usr/share/phone-tray-mirror/main.py "$@"
 BIN
 chmod 755 "$DEB_ROOT/usr/bin/phone-tray-mirror"
 cp "$SRC_DIR/assets/icon.svg" "$DEB_ROOT/usr/share/icons/hicolor/scalable/apps/phone-tray-mirror.svg"
