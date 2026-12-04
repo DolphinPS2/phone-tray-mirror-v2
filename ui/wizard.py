@@ -1,3 +1,4 @@
+from core.i18n import t, is_ru, set_lang_mode
 import shutil, subprocess, time
 from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QPixmap
@@ -118,7 +119,7 @@ class PairingWizard(QDialog):
 
 
         self.tabs = QTabWidget()
-        self._tabs = tabs
+        self._tabs = self.tabs
         self.tabs.currentChanged.connect(self._on_tab_changed)
         layout.addWidget(self.tabs)
 
@@ -129,7 +130,7 @@ class PairingWizard(QDialog):
         self.qr_label = QLabel()
         self.qr_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         qr_lay.addWidget(self.qr_label)
-        qr_hint = QLabel(
+        self.qr_hint = QLabel(
             t("wiz_qr_hint")
         )
         self.qr_hint.setWordWrap(True)
@@ -143,11 +144,11 @@ class PairingWizard(QDialog):
         code_tab = QWidget()
         code_lay = QVBoxLayout(code_tab)
         code_lay.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        code_info = QLabel(
+        self.code_hint = QLabel(
             t("wiz_code_hint")
         )
-        code_info.setWordWrap(True)
-        code_lay.addWidget(code_info)
+        self.code_hint.setWordWrap(True)
+        code_lay.addWidget(self.code_hint)
 
         row = QHBoxLayout()
         self.code_input = QLineEdit()
@@ -166,17 +167,16 @@ class PairingWizard(QDialog):
         usb_tab = QWidget()
         usb_lay = QVBoxLayout(usb_tab)
         usb_lay.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        usb_info = QLabel(
+        self.usb_hint = QLabel(
             t("wiz_usb_hint")
         )
-        usb_info.setWordWrap(True)
-        usb_lay.addWidget(usb_info)
+        self.usb_hint.setWordWrap(True)
+        usb_lay.addWidget(self.usb_hint)
         self.tabs.addTab(usb_tab, t("wiz_tab_usb"))
 
         self.status_lbl = QLabel(t("wiz_status_wait"))
         self.status_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.status_lbl.setStyleSheet("color: #2ecc71; font-weight: bold; padding: 8px;")
-        from PyQt6.QtWidgets import QHBoxLayout
         bottom_bar = QHBoxLayout()
         bottom_bar.addWidget(self.status_lbl, 1)
         self.lang_btn = QPushButton(t("wiz_lang_btn"))
