@@ -86,7 +86,7 @@ Section: utils
 Priority: optional
 Architecture: all
 Depends: python3
-Recommends: python3-pyqt6, scrcpy, adb, avahi-daemon, avahi-utils, python3-qrcode, python3-pil, xdotool, x11-utils
+Recommends: python3-pyqt6, libgl1, libegl1, libxkbcommon-x11-0, scrcpy, adb, avahi-daemon, avahi-utils, python3-qrcode, python3-pil, xdotool, x11-utils
 Maintainer: DolphinPS2 <dolphinps2@github.com>
 Description: Wireless Android screen mirror and floating widget for Linux
  Lightweight system tray utility with animated ARGB border and zero-config pairing.
