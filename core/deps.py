@@ -23,7 +23,7 @@ def detect_distro_family():
         data = f.read().lower()
     if "arch" in data or "manjaro" in data or "endeavouros" in data or "cachyos" in data:
         return "arch"
-    if "debian" in data or "ubuntu" in data or "mint" in data or "pop" in data:
+    if "debian" in data or "ubuntu" in data or "mint" in data or "pop" in data or "deepin" in data:
         return "debian"
     if "fedora" in data or "rhel" in data or "nobara" in data:
         return "fedora"
@@ -64,7 +64,7 @@ def _deps_install_cmd():
     if family == "arch":
         return f"pacman -Sy --noconfirm {' '.join(pkgs)} && systemctl enable --now avahi-daemon"
     if family == "debian":
-        return f"apt-get update && apt-get install -y {' '.join(pkgs)} && systemctl enable --now avahi-daemon"
+        return f"apt-get update && apt-get install -y {' '.join(pkgs)} && (grep -q '^hosts:.*files' /etc/nsswitch.conf || sed -i 's/^hosts:.*/hosts:          files dns/' /etc/nsswitch.conf) && systemctl enable --now avahi-daemon"
     if family == "fedora":
         return f"dnf install -y {' '.join(pkgs)} && systemctl enable --now avahi-daemon"
     if family == "suse":

@@ -1,13 +1,59 @@
 #!/usr/bin/env python3
 import atexit
+import concurrent.futures
 import fcntl
 import os
 os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import time
+import urllib.request
+import zipfile
+
+
+def _bootstrap_modern_adb():
+    user_bin = os.path.expanduser("~/.local/share/phone-tray-mirror/scrcpy-bin")
+    os.makedirs(user_bin, exist_ok=True)
+    os.environ["PATH"] = f"{user_bin}:{os.environ.get('PATH', '')}"
+
+    def _ver(bin_path):
+        try:
+            out = subprocess.check_output([bin_path, "version"], text=True, timeout=2)
+            m = re.search(r"Version\s+(\d+)\.", out)
+            return int(m.group(1)) if m else 0
+        except Exception:
+            return 0
+
+    local_adb = os.path.join(user_bin, "adb")
+    if os.path.exists(local_adb) and _ver(local_adb) >= 31:
+        return
+    sys_adb = shutil.which("adb")
+    if sys_adb and _ver(sys_adb) >= 31:
+        return
+
+    zip_path = "/tmp/pt-modern.zip"
+    try:
+        urllib.request.urlretrieve("https://google.complatform-tools-latest-linux.zip", zip_path)
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            for member in ("platform-tools/adb", "platform-tools/lib64/libc++.so"):
+                if member in zf.namelist():
+                    dst = os.path.join(user_bin, os.path.basename(member))
+                    with zf.open(member) as s, open(dst, "wb") as d:
+                        d.write(s.read())
+                    os.chmod(dst, 0o755)
+        subprocess.run(["pkill", "-9", "adb"], stderr=subprocess.DEVNULL)
+    except Exception:
+        pass
+    finally:
+        if os.path.exists(zip_path):
+            os.remove(zip_path)
+
+
+_bootstrap_modern_adb()
+
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
@@ -15,6 +61,38 @@ from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 from core import deps, mdns_qr
 from ui.rgb_border import RgbBorderOverlay
 from ui.wizard import PairingWizard
+
+
+def _patch_lan_discovery():
+    orig_neighbors = mdns_qr.get_lan_neighbors
+
+    def _fast_arp_neighbors():
+        if shutil.which("avahi-browse"):
+            return orig_neighbors()
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.connect(("8.8.8.8", 80))
+            local_ip = s.getsockname()[0]
+            s.close()
+            prefix = ".".join(local_ip.split(".")[:3])
+            targets = [f"{prefix}.{i}" for i in range(1, 255) if f"{prefix}.{i}" != local_ip]
+            with concurrent.futures.ThreadPoolExecutor(max_workers=64) as ex:
+                list(ex.map(
+                    lambda ip: subprocess.run(
+                        ["ping", "-c", "1", "-W", "1", ip],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                    ),
+                    targets,
+                ))
+        except Exception:
+            pass
+        return orig_neighbors()
+
+    mdns_qr.get_lan_neighbors = _fast_arp_neighbors
+
+
+_patch_lan_discovery()
 
 
 class PhoneTrayApp:
@@ -166,14 +244,18 @@ class PhoneTrayApp:
         return ""
 
     def _apply_scrcpy_wm_state(self):
-        if shutil.which("xdotool") and shutil.which("xprop"):
+        if shutil.which("xdotool"):
             ids = subprocess.run(["xdotool", "search", "--class", "scrcpy"], capture_output=True, text=True).stdout.split()
             for w_id in ids:
-                subprocess.run(
-                    ["xprop", "-id", w_id.strip(), "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE",
-                     "_NET_WM_STATE_SKIP_TASKBAR,_NET_WM_STATE_SKIP_PAGER,_NET_WM_STATE_ABOVE"],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                )
+                w_id = w_id.strip()
+                if shutil.which("wmctrl"):
+                    subprocess.run(["wmctrl", "-i", "-r", w_id, "-b", "add,skip_taskbar,skip_pager,above"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                if shutil.which("xprop"):
+                    subprocess.run(
+                        ["xprop", "-id", w_id, "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE",
+                         "_NET_WM_STATE_SKIP_TASKBAR,_NET_WM_STATE_SKIP_PAGER,_NET_WM_STATE_ABOVE"],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                    )
 
     def _log_border(self, msg):
         with open("/tmp/rgb-border-debug.log", "a") as lf:

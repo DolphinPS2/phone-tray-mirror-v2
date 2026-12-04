@@ -23,16 +23,18 @@ class RgbBorderOverlay(QWidget):
         self.anim_timer.timeout.connect(self._tick)
 
     def apply_wm_state(self):
-        if shutil.which("xprop"):
-            try:
-                wid = hex(int(self.winId()))
+        try:
+            wid = hex(int(self.winId()))
+            if shutil.which("wmctrl"):
+                subprocess.run(["wmctrl", "-i", "-r", wid, "-b", "add,skip_taskbar,skip_pager,above"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if shutil.which("xprop"):
                 subprocess.run(
                     ["xprop", "-id", wid, "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE",
                      "_NET_WM_STATE_SKIP_TASKBAR,_NET_WM_STATE_SKIP_PAGER,_NET_WM_STATE_ABOVE"],
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
                 )
-            except Exception:
-                pass
+        except Exception:
+            pass
 
     def sync_geometry(self, x, y, w, h):
         b = self.border_size
@@ -41,7 +43,7 @@ class RgbBorderOverlay(QWidget):
     def showEvent(self, event):
         self.anim_timer.start(25)
         super().showEvent(event)
-        QTimer.singleShot(0, self.apply_wm_state)
+        QTimer.singleShot(50, self.apply_wm_state); QTimer.singleShot(250, self.apply_wm_state)
 
     def hideEvent(self, event):
         self.anim_timer.stop()
