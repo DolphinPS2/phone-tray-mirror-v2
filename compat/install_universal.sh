@@ -8,6 +8,12 @@ BIN_DIR="$HOME/.local/bin"
 APP_MENU_DIR="$HOME/.local/share/applications"
 ICON_DIR="$HOME/.local/share/icons/hicolor/scalable/apps"
 
+fetch_url() {
+    local url="$1"
+    local out="$2"
+    curl -fSL "$url" -o "$out" 2>/dev/null || curl --noproxy '*' -fSL "$url" -o "$out"
+}
+
 echo "🔍 Проверка дистрибутива и установка системных пакетов..."
 
 install_system_deps() {
@@ -41,7 +47,6 @@ if [ "$APP_SRC" != "$INSTALL_DIR" ]; then
     cp -r "$APP_SRC/main.py" "$APP_SRC/core" "$APP_SRC/ui" "$APP_SRC/assets" "$APP_SRC/compat" "$INSTALL_DIR/"
 fi
 
-# Автономная установка Python-зависимостей (если в системе нет PyQt6/qrcode/PIL, например в Deepin 25)
 PY_EXEC="python3"
 if [ -x "$INSTALL_DIR/venv/bin/python" ]; then
     PY_EXEC="$INSTALL_DIR/venv/bin/python"
@@ -52,24 +57,27 @@ if ! "$PY_EXEC" -c "import PyQt6, qrcode, PIL" >/dev/null 2>&1; then
     mkdir -p "$INSTALL_DIR/tools"
     if ! command -v uv >/dev/null 2>&1 && [ ! -x "$INSTALL_DIR/tools/uv" ]; then
         ARCH_NAME="$(uname -m)"
-        curl -fsSL "https://github.com{ARCH_NAME}-unknown-linux-gnu.tar.gz" -o /tmp/uv.tar.gz
+        fetch_url "https://github.com{ARCH_NAME}-unknown-linux-gnu.tar.gz" /tmp/uv.tar.gz
         tar -xzf /tmp/uv.tar.gz -C /tmp
         mv /tmp/uv-*/uv "$INSTALL_DIR/tools/uv"
         chmod +x "$INSTALL_DIR/tools/uv"
         rm -rf /tmp/uv.tar.gz /tmp/uv-*
     fi
     UV_BIN="$(command -v uv || echo "$INSTALL_DIR/tools/uv")"
-    "$UV_BIN" venv "$INSTALL_DIR/venv" --python 3.12 >/dev/null 2>&1 || "$UV_BIN" venv "$INSTALL_DIR/venv"
-    "$UV_BIN" pip install --python "$INSTALL_DIR/venv/bin/python" PyQt6 qrcode pillow
+    if ! "$UV_BIN" venv "$INSTALL_DIR/venv" --python 3.12 >/dev/null 2>&1; then
+        NO_PROXY="*" no_proxy="*" "$UV_BIN" venv "$INSTALL_DIR/venv" --python 3.12 >/dev/null 2>&1 || NO_PROXY="*" no_proxy="*" "$UV_BIN" venv "$INSTALL_DIR/venv"
+    fi
+    if ! "$UV_BIN" pip install --python "$INSTALL_DIR/venv/bin/python" PyQt6 qrcode pillow; then
+        NO_PROXY="*" no_proxy="*" "$UV_BIN" pip install --python "$INSTALL_DIR/venv/bin/python" PyQt6 qrcode pillow
+    fi
     PY_EXEC="$INSTALL_DIR/venv/bin/python"
 fi
 
-# Автономная установка scrcpy + adb (если отсутствуют в репозиториях дистрибутива)
 if ! command -v scrcpy >/dev/null 2>&1 || ! command -v adb >/dev/null 2>&1; then
     if [ ! -x "$INSTALL_DIR/scrcpy-bin/scrcpy" ]; then
         echo "📱 Скачиваю портативный scrcpy + adb..."
         SCRCPY_VER="v3.1"
-        curl -fsSL "https://github.com{SCRCPY_VER}/scrcpy-linux-x86_64-${SCRCPY_VER}.tar.gz" -o /tmp/scrcpy.tar.gz
+        fetch_url "https://github.com{SCRCPY_VER}/scrcpy-linux-x86_64-${SCRCPY_VER}.tar.gz" /tmp/scrcpy.tar.gz
         mkdir -p "$INSTALL_DIR/scrcpy-bin"
         tar -xzf /tmp/scrcpy.tar.gz --strip-components=1 -C "$INSTALL_DIR/scrcpy-bin"
         rm -f /tmp/scrcpy.tar.gz
