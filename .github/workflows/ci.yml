@@ -36,23 +36,23 @@ jobs:
           - name: Ubuntu 22.04 LTS (pip fallback)
             image: ubuntu:22.04
             setup: |
-              apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y python3 python3-pip libgl1 libegl1 libxkbcommon-x11-0 libxcb-cursor0
+              apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y python3 python3-pip libgl1 libegl1 libxkbcommon-x11-0 libxcb-xinerama0
               pip3 install --no-cache-dir PyQt6 qrcode pillow
               python3 -c "import core.deps, core.mdns_qr, core.screenshot, ui.rgb_border, ui.wizard; print('Ubuntu 22.04 OK')"
           - name: Ubuntu 24.04 (.deb + Xvfb GUI)
             image: ubuntu:24.04
             setup: |
               apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y python3 python3-pyqt6 python3-qrcode python3-pil libgl1 libegl1 libxkbcommon-x11-0 binutils xvfb xdotool x11-utils wmctrl
-              bash compat/build_releases.sh ci-test
-              apt-get install -y ./dist/phone-tray-mirror_ci-test_all.deb
+              bash compat/build_releases.sh 3.1.0
+              apt-get install -y ./dist/phone-tray-mirror_3.1.0_all.deb
               xvfb-run -a timeout 5 python3 /usr/share/phone-tray-mirror/main.py || [ $? -eq 124 ]
               echo "Ubuntu 24.04 DEB + Headless GUI OK"
           - name: Debian 12 Bookworm (.deb)
             image: debian:12
             setup: |
               apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y python3 python3-pyqt6 python3-qrcode python3-pil libgl1 libegl1 libxkbcommon-x11-0 binutils
-              bash compat/build_releases.sh ci-test
-              apt-get install -y ./dist/phone-tray-mirror_ci-test_all.deb
+              bash compat/build_releases.sh 3.1.0
+              apt-get install -y ./dist/phone-tray-mirror_3.1.0_all.deb
               python3 -c "import core.deps, core.mdns_qr, core.screenshot, ui.rgb_border, ui.wizard; print('Debian 12 OK')"
           - name: Fedora 41
             image: fedora:41
@@ -70,8 +70,8 @@ jobs:
               pacman -Sy --noconfirm python python-pyqt6 python-qrcode python-pillow base-devel sudo
               useradd -m builder && echo "builder ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
               chown -R builder:builder .
-              su - builder -c "cd $(pwd) && bash compat/build_releases.sh ci-test"
-              pacman -U --noconfirm ./dist/phone-tray-mirror-ci-test-1-any.pkg.tar.zst
+              su - builder -c "cd $(pwd) && bash compat/build_releases.sh 3.1.0"
+              pacman -U --noconfirm ./dist/phone-tray-mirror-3.1.0-1-any.pkg.tar.zst
               python3 -c "import core.deps, core.mdns_qr, core.screenshot, ui.rgb_border, ui.wizard; print('Arch Linux OK')"
     container:
       image: ${{ matrix.image }}
