@@ -19,10 +19,11 @@ confinement: strict
 lint:
   ignore:
     - library
+    - gpu
 
 apps:
   phone-tray-mirror:
-    command: usr/bin/python3 $SNAP/share/phone-tray-mirror/main.py
+    command: usr/bin/python3.12 $SNAP/share/phone-tray-mirror/main.py
     environment:
       PYTHONPATH: $SNAP/share/phone-tray-mirror:$SNAP/usr/lib/python3/dist-packages
       QT_QPA_PLATFORM: xcb
@@ -50,7 +51,7 @@ parts:
       ui: share/phone-tray-mirror/ui
       assets: share/phone-tray-mirror/assets
     stage-packages:
-      - python3
+      - python3.12
       - python3-pyqt6
       - python3-qrcode
       - python3-pil
