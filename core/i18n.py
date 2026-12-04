@@ -36,7 +36,7 @@ STRINGS = {
     "shot_err": ("Ошибка скриншота", "Screenshot error"),
     "phone_offline": ("Смартфон не найден в сети", "Phone not found on network"),
     "bad_png": ("Смартфон вернул некорректные данные", "Invalid PNG data from phone"),
-    "wiz_title": ("Phone Tray Mirror — Подключение смартфона", "Phone Tray Mirror — Connect Smartphone"),
+    "wiz_title": ("Подключение смартфона", "Connect Smartphone"),
     "wiz_deps_btn": ("⚠ Установить недостающие пакеты (scrcpy / adb / avahi)", "⚠ Install missing packages (scrcpy / adb / avahi)"),
     "wiz_deps_wait": ("⏳ Установка пакетов... (введите пароль в окне pkexec)", "⏳ Installing packages... (enter password in pkexec)"),
     "wiz_deps_ok": ("✅ Зависимости установлены!", "✅ Dependencies installed!"),

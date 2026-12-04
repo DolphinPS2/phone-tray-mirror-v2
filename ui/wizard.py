@@ -1,7 +1,8 @@
 from core.i18n import t, is_ru, set_lang_mode
 import shutil, subprocess, time
 from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QPixmap
+from PyQt6.QtGui import QPixmap, QIcon
+import os
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QLabel, QPushButton, QTabWidget, QWidget, QMessageBox, QLineEdit, QHBoxLayout
 )
@@ -98,6 +99,9 @@ class PairingWizard(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle(t("wiz_title"))
+        icon_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "icon.svg")
+        if os.path.exists(icon_path):
+            self.setWindowIcon(QIcon(icon_path))
         self.setFixedSize(470, 540)
         self.service_name = ""
         self.password = ""
@@ -176,6 +180,7 @@ class PairingWizard(QDialog):
 
         self.status_lbl = QLabel(t("wiz_status_wait"))
         self.status_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.status_lbl.setWordWrap(True)
         self.status_lbl.setStyleSheet("color: #2ecc71; font-weight: bold; padding: 8px;")
         bottom_bar = QHBoxLayout()
         bottom_bar.addWidget(self.status_lbl, 1)
