@@ -22,6 +22,7 @@ modules:
       - chmod 755 /app/bin/phone-tray-mirror
       - install -Dm644 assets/icon.svg /app/share/icons/hicolor/scalable/apps/io.github.dolphinps2.PhoneTrayMirror.svg
       - install -Dm644 packaging/flatpak/io.github.dolphinps2.PhoneTrayMirror.metainfo.xml /app/share/metainfo/io.github.dolphinps2.PhoneTrayMirror.metainfo.xml
+      - printf "[Desktop Entry]\nName=Phone Tray Mirror\nComment=Wireless Android screen mirror & floating widget\nExec=phone-tray-mirror\nIcon=io.github.dolphinps2.PhoneTrayMirror\nTerminal=false\nType=Application\nCategories=Utility;\n" > /app/share/applications/io.github.dolphinps2.PhoneTrayMirror.desktop
     sources:
       - type: git
         url: https://github.com/DolphinPS2/phone-tray-mirror-v2.git
