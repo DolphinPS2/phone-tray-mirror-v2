@@ -7,11 +7,27 @@ description: |
   via scrcpy & wireless ADB with a smooth animated ARGB border, QR pairing,
   1.35x reading zoom, and instant screenshots.
 grade: stable
-confinement: classic
+confinement: strict
 
 apps:
   phone-tray-mirror:
     command: usr/bin/python3 $SNAP/share/phone-tray-mirror/main.py
+    environment:
+      PYTHONPATH: $SNAP/share/phone-tray-mirror:$SNAP/usr/lib/python3/dist-packages
+      QT_QPA_PLATFORM: xcb
+      SDL_VIDEODRIVER: x11
+    plugs:
+      - desktop
+      - desktop-legacy
+      - wayland
+      - x11
+      - opengl
+      - network
+      - network-bind
+      - home
+      - removable-media
+      - raw-usb
+      - unity7
 
 parts:
   phone-tray-mirror:

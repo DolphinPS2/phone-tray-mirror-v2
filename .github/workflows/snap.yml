@@ -1,0 +1,21 @@
+name: Build Snap Package
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'snap/snapcraft.yaml'
+      - '.github/workflows/snap.yml'
+
+jobs:
+  build-snap:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build Snap
+        uses: canonical/action-build@v1
+      - name: Upload Snap artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: phone-tray-mirror-snap
+          path: '*.snap'
