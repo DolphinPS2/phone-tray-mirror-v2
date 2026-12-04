@@ -59,6 +59,7 @@ from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from core import deps, mdns_qr
+from core.screenshot import ScreenshotWorker
 from ui.rgb_border import RgbBorderOverlay
 from ui.wizard import PairingWizard
 
@@ -325,39 +326,20 @@ class PhoneTrayApp:
         self._sync_overlay_visibility()
 
     def take_screenshot(self):
-        data = mdns_qr.load_devices()
-        active_id = data.get("active_id", "")
-        if not active_id or active_id not in data.get("devices", {}):
+        active_id = mdns_qr.load_devices().get("active_id", "")
+        if not active_id:
             return
-
-        def _worker():
-            serial = self.current_serial
-            if not (self.scrcpy_proc and self.scrcpy_proc.poll() is None and serial):
-                resolved = mdns_qr.resolve_endpoint(active_id)
-                if not resolved:
-                    self.tray.showMessage("Phone Tray Mirror", "Не удалось подключиться к смартфону для скриншота", QSystemTrayIcon.MessageIcon.Warning, 3000)
-                    return
-                serial = resolved[0]
-            try:
-                pics_dir = subprocess.check_output(["xdg-user-dir", "PICTURES"], text=True).strip()
-            except Exception:
-                pics_dir = os.path.expanduser("~/Pictures")
-            if not pics_dir or not os.path.isdir(pics_dir):
-                pics_dir = os.path.expanduser("~")
-            out_path = os.path.join(pics_dir, f"PhoneMirror_{time.strftime('%Y-%m-%d_%H-%M-%S')}.png")
-            try:
-                subprocess.run(["adb", "connect", serial], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
-                png_data = subprocess.check_output(["adb", "-s", serial, "exec-out", "screencap", "-p"], timeout=8)
-                if png_data.startswith(b"\x89PNG"):
-                    with open(out_path, "wb") as f:
-                        f.write(png_data)
-                    self.tray.showMessage("Скриншот сохранён", out_path, QSystemTrayIcon.MessageIcon.Information, 3500)
-                else:
-                    self.tray.showMessage("Ошибка скриншота", "Смартфон вернул некорректные данные", QSystemTrayIcon.MessageIcon.Warning, 3000)
-            except Exception as e:
-                self.tray.showMessage("Ошибка скриншота", str(e), QSystemTrayIcon.MessageIcon.Warning, 3000)
-
-        threading.Thread(target=_worker, daemon=True).start()
+        serial = self.current_serial if (self.scrcpy_proc and self.scrcpy_proc.poll() is None) else ""
+        self._shot_worker = ScreenshotWorker(active_id, serial)
+        self._shot_worker.finished_shot.connect(
+            lambda ok, msg: self.tray.showMessage(
+                "Скриншот сохранён" if ok else "Ошибка скриншота",
+                msg,
+                QSystemTrayIcon.MessageIcon.Information if ok else QSystemTrayIcon.MessageIcon.Warning,
+                3500
+            )
+        )
+        self._shot_worker.start()
 
     def toggle_stay_awake(self):
         self.stay_awake = not self.stay_awake

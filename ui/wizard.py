@@ -194,11 +194,6 @@ class PairingWizard(QDialog):
             self._refresh_banners()
 
     def _is_mdns_blocked_by_firewalld(self):
-        if shutil.which("firewall-cmd"):
-            st = subprocess.run(["firewall-cmd", "--state"], capture_output=True, text=True)
-            if st.returncode == 0:
-                q = subprocess.run(["firewall-cmd", "--query-service=mdns"], capture_output=True, text=True)
-                return q.returncode != 0
         return False
 
     def _refresh_banners(self):
