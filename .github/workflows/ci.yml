@@ -36,7 +36,7 @@ jobs:
           - name: Ubuntu 22.04 LTS (pip fallback)
             image: ubuntu:22.04
             setup: |
-              apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y python3 python3-pip libgl1 libegl1 libxkbcommon-x11-0 libxcb-xinerama0
+              apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y python3 python3-pip libgl1 libegl1 libxkbcommon-x11-0 libxcb-xinerama0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0
               pip3 install --no-cache-dir PyQt6 qrcode pillow
               python3 -c "import core.deps, core.mdns_qr, core.screenshot, ui.rgb_border, ui.wizard; print('Ubuntu 22.04 OK')"
           - name: Ubuntu 24.04 (.deb + Xvfb GUI)
@@ -62,7 +62,8 @@ jobs:
           - name: openSUSE Tumbleweed
             image: opensuse/tumbleweed:latest
             setup: |
-              zypper --non-interactive install python3 python3-qt6 python3-qrcode python3-Pillow
+              zypper --non-interactive refresh && zypper --non-interactive install --no-recommends python3-base python3-pip libGL1 libEGL1 libxkbcommon-x11-0 libxcb-cursor0
+              pip3 install --break-system-packages --no-cache-dir PyQt6 qrcode pillow
               python3 -c "import core.deps, core.mdns_qr, core.screenshot, ui.rgb_border, ui.wizard; print('openSUSE OK')"
           - name: Arch Linux (PKGBUILD + makepkg)
             image: archlinux:latest
