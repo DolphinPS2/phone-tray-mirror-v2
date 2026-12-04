@@ -56,6 +56,9 @@ cat > "$DEB_ROOT/usr/bin/phone-tray-mirror" << 'BIN'
 #!/usr/bin/env bash
 export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
 export SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-x11}"
+if ! python3 -c "import PyQt6, qrcode, PIL" >/dev/null 2>&1 || ! command -v adb >/dev/null 2>&1 || ! command -v scrcpy >/dev/null 2>&1; then
+    exec /usr/share/phone-tray-mirror/compat/install_universal.sh
+fi
 exec python3 /usr/share/phone-tray-mirror/main.py "$@"
 BIN
 chmod 755 "$DEB_ROOT/usr/bin/phone-tray-mirror"
@@ -78,7 +81,8 @@ Version: ${VER}
 Section: utils
 Priority: optional
 Architecture: all
-Depends: python3, python3-pyqt6, python3-qrcode, python3-pil, scrcpy, adb, avahi-utils, avahi-daemon, xdotool, wmctrl, x11-utils
+Depends: python3
+Recommends: python3-pyqt6, scrcpy, adb, avahi-daemon, avahi-utils, python3-qrcode, python3-pil, xdotool, x11-utils
 Maintainer: DolphinPS2 <dolphinps2@github.com>
 Description: Wireless Android screen mirror and floating widget for Linux
  Lightweight system tray utility with animated ARGB border and zero-config pairing.
@@ -87,6 +91,7 @@ CTRL
 cat > "$DEB_ROOT/DEBIAN/postinst" << 'POST'
 #!/bin/sh
 systemctl enable --now avahi-daemon >/dev/null 2>&1 || true
+python3 -c "import qrcode, PIL" >/dev/null 2>&1 || pip3 install --break-system-packages --quiet qrcode pillow >/dev/null 2>&1 || true
 exit 0
 POST
 chmod 755 "$DEB_ROOT/DEBIAN/postinst"
