@@ -1,0 +1,34 @@
+name: phone-tray-mirror
+base: core24
+version: '3.1.0'
+summary: Wireless Android screen mirror & floating widget for Linux
+description: |
+  Lightweight Linux system tray utility that mirrors your Android phone screen
+  via scrcpy & wireless ADB with a smooth animated ARGB border, QR pairing,
+  1.35x reading zoom, and instant screenshots.
+grade: stable
+confinement: classic
+
+apps:
+  phone-tray-mirror:
+    command: usr/bin/python3 $SNAP/share/phone-tray-mirror/main.py
+
+parts:
+  phone-tray-mirror:
+    plugin: dump
+    source: .
+    organize:
+      main.py: share/phone-tray-mirror/main.py
+      core: share/phone-tray-mirror/core
+      ui: share/phone-tray-mirror/ui
+      assets: share/phone-tray-mirror/assets
+    stage-packages:
+      - python3-pyqt6
+      - python3-qrcode
+      - python3-pil
+      - scrcpy
+      - adb
+      - avahi-utils
+      - xdotool
+      - x11-utils
+      - wmctrl
