@@ -3,7 +3,7 @@ set -e
 
 COMPAT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC_DIR="$(cd "$COMPAT_DIR/.." && pwd)"
-VER="${1:-3.0.4}"
+VER="${1:-3.1.0}"
 DIST_DIR="$SRC_DIR/dist"
 BUILD_TMP="$(mktemp -d)"
 
@@ -117,8 +117,8 @@ if command -v makepkg >/dev/null 2>&1; then
     mkdir -p "$ARCH_BUILD/src/phone-tray-mirror-v2-${VER}"
     cp -r "$SRC_DIR/main.py" "$SRC_DIR/core" "$SRC_DIR/ui" "$SRC_DIR/assets" "$SRC_DIR/compat" \
           "$ARCH_BUILD/src/phone-tray-mirror-v2-${VER}/"
-    sed "s/^pkgver=.*/pkgver=${VER}/" "$SRC_DIR/packaging/aur/PKGBUILD" > "$ARCH_BUILD/PKGBUILD"
-    (cd "$ARCH_BUILD" && PKGDEST="$DIST_DIR" makepkg -f --noextract --nodeps >/dev/null 2>&1) || true
+    sed -e "s/^pkgver=.*/pkgver=${VER}/" -e "s/^source=.*/source=()/" -e "s/^sha256sums=.*/sha256sums=()/" "$SRC_DIR/packaging/aur/PKGBUILD" > "$ARCH_BUILD/PKGBUILD"
+    (cd "$ARCH_BUILD" && PKGDEST="$DIST_DIR" makepkg -f --noextract --nodeps) || true
 fi
 
 echo "5/5 Сборка AppImage (x86_64)..."
@@ -155,9 +155,12 @@ chmod 755 "$APPDIR/AppRun"
 
 APPTOOL="$(command -v appimagetool || true)"
 if [ -z "$APPTOOL" ]; then
-    APPTOOL="$BUILD_TMP/appimagetool"
-    curl -fsSL "https://github.com" -o "$APPTOOL" 2>/dev/null || true
-    chmod +x "$APPTOOL" 2>/dev/null || true
+    mkdir -p "$HOME/.cache"
+    APPTOOL="$HOME/.cache/appimagetool-x86_64.AppImage"
+    if [ ! -x "$APPTOOL" ]; then
+        curl --connect-timeout 5 --max-time 20 -fL "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" -o "$APPTOOL" || rm -f "$APPTOOL"
+        [ -f "$APPTOOL" ] && chmod +x "$APPTOOL"
+    fi
 fi
 if [ -x "$APPTOOL" ]; then
     ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$APPTOOL" --no-appstream "$APPDIR" "$DIST_DIR/PhoneTrayMirror-${VER}-x86_64.AppImage" >/dev/null 2>&1 || true
