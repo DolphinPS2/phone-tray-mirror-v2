@@ -3,7 +3,7 @@ set -e
 
 COMPAT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC_DIR="$(cd "$COMPAT_DIR/.." && pwd)"
-VER="${1:-3.0.2}"
+VER="${1:-3.0.4}"
 DIST_DIR="$SRC_DIR/dist"
 BUILD_TMP="$(mktemp -d)"
 

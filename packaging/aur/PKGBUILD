@@ -1,6 +1,6 @@
 # Maintainer: DolphinPS2 <dolphinps2@://github.com>
 pkgname=phone-tray-mirror
-pkgver=3.0.1
+pkgver=3.0.4
 pkgrel=1
 pkgdesc="Wireless Android screen mirror & floating widget for Linux desktops with animated ARGB border"
 arch=('any')
@@ -13,7 +13,7 @@ sha256sums=('SKIP')
 package() {
     cd "${srcdir}/phone-tray-mirror-v2-${pkgver}"
     install -dm755 "${pkgdir}/usr/share/${pkgname}"
-    cp -r main.py core ui assets "${pkgdir}/usr/share/${pkgname}/"
+    cp -r main.py core ui assets compat "${pkgdir}/usr/share/${pkgname}/"
 
     install -dm755 "${pkgdir}/usr/bin"
     printf '#!/bin/sh\nexec python3 /usr/share/phone-tray-mirror/main.py "$@"\n' > "${pkgdir}/usr/bin/${pkgname}"
@@ -32,4 +32,3 @@ Type=Application
 Categories=Utility;
 DESKTOP
 }
-sha256sums=('b9b02ffbb56144376b9d3051bf6483a41b2f1f017e95dee03836f68211e50746')
