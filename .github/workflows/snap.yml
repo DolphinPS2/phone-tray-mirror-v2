@@ -16,22 +16,31 @@ jobs:
   auth-link:
     if: github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'auth-link'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
-      - name: Print Ubuntu One browser login link
+      - name: Authorize Snapcraft via Browser & Save Secret
+        env:
+          GH_TOKEN: ${{ secrets.ADMIN_GH_TOKEN || github.token }}
         run: |
           sudo snap install snapcraft --classic
-          expect -c '
-            set timeout 300
-            spawn snapcraft export-login --snaps=phone-tray-mirror --channels=stable /tmp/creds.txt
-            expect {
-              "Opening an authorization web page" { exp_continue }
-              -re "https://ubuntu.com\[^\r\n\]+" {
-                puts "\n=== ОТКРОЙТЕ ЭТУ ССЫЛКУ В БРАУЗЕРЕ ===\n$expect_out(0,string)\n======================================\n"
-                exp_continue
-              }
-              eof
-            }
-          ' || true
+          script -q -f -c "snapcraft export-login --snaps=phone-tray-mirror --channels=stable /tmp/creds.txt" /tmp/snap_login.log &
+          PID=$!
+          for i in $(seq 1 60); do
+            if grep -qE "https://[a-zA-Z0-9./?=&_-]+" /tmp/snap_login.log 2>/dev/null; then
+              echo "=== ОТКРОЙТЕ ЭТУ ССЫЛКУ В БРАУЗЕРЕ ==="
+              grep -oE "https://[a-zA-Z0-9./?=&_-]+" /tmp/snap_login.log | head -n 1
+              echo "======================================"
+              break
+            fi
+            sleep 1
+          done
+          wait $PID || true
+          if [ -s /tmp/creds.txt ]; then
+            echo "=== TOKEN_READY ==="
+            cat /tmp/creds.txt
+            echo "=== END_TOKEN ==="
+          fi
 
   build-and-publish:
     if: github.event.inputs.mode != 'auth-link'
