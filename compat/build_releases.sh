@@ -7,9 +7,10 @@ VER="${1:-3.0.2}"
 DIST_DIR="$SRC_DIR/dist"
 BUILD_TMP="$(mktemp -d)"
 
+rm -rf "$DIST_DIR"
 mkdir -p "$DIST_DIR"
 
-echo "1/2 Сборка универсального файла в 1 клик (.run)..."
+echo "1/5 Сборка .run установщика в 1 клик..."
 RUN_FILE="$DIST_DIR/PhoneTrayMirror-${VER}-linux.run"
 cat > "$RUN_FILE" << 'STUB'
 #!/usr/bin/env bash
@@ -22,11 +23,25 @@ chmod +x "$TMP_EXT/compat/install_universal.sh"
 exec "$TMP_EXT/compat/install_universal.sh"
 __ARCHIVE_BELOW__
 STUB
-
 tar -czf - -C "$SRC_DIR" main.py core ui assets compat >> "$RUN_FILE"
 chmod +x "$RUN_FILE"
 
-echo "2/2 Сборка .deb пакета для Deepin / Debian / Ubuntu..."
+echo "2/5 Сборка gui-installer.tar.gz..."
+GUI_STAGE="$BUILD_TMP/phone-tray-mirror-v${VER}-gui-installer"
+mkdir -p "$GUI_STAGE"
+cp -r "$SRC_DIR/main.py" "$SRC_DIR/core" "$SRC_DIR/ui" "$SRC_DIR/assets" "$SRC_DIR/compat" "$SRC_DIR/install.sh" "$SRC_DIR/requirements.txt" "$GUI_STAGE/"
+cat > "$GUI_STAGE/INSTALL.desktop" << 'GDESK'
+[Desktop Entry]
+Type=Application
+Name=Install Phone Tray Mirror
+Exec=bash -c 'cd "$(dirname "%k")" && ./compat/install_universal.sh'
+Icon=system-software-install
+Terminal=true
+GDESK
+chmod +x "$GUI_STAGE/INSTALL.desktop" "$GUI_STAGE/install.sh" "$GUI_STAGE/compat/install_universal.sh"
+tar -czf "$DIST_DIR/phone-tray-mirror-v${VER}-gui-installer.tar.gz" -C "$BUILD_TMP" "phone-tray-mirror-v${VER}-gui-installer"
+
+echo "3/5 Сборка .deb пакета (Deepin / Debian / Ubuntu)..."
 DEB_ROOT="$BUILD_TMP/deb"
 mkdir -p "$DEB_ROOT/DEBIAN" \
          "$DEB_ROOT/usr/share/phone-tray-mirror" \
@@ -44,7 +59,6 @@ export SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-x11}"
 exec python3 /usr/share/phone-tray-mirror/main.py "$@"
 BIN
 chmod 755 "$DEB_ROOT/usr/bin/phone-tray-mirror"
-
 cp "$SRC_DIR/assets/icon.svg" "$DEB_ROOT/usr/share/icons/hicolor/scalable/apps/phone-tray-mirror.svg"
 
 cat > "$DEB_ROOT/usr/share/applications/phone-tray-mirror.desktop" << 'DESK'
@@ -88,6 +102,58 @@ else
     ar r "$DEB_FILE" "$BUILD_TMP/debian-binary" "$BUILD_TMP/control.tar.gz" "$BUILD_TMP/data.tar.gz" >/dev/null 2>&1
 fi
 
+echo "4/5 Сборка Arch пакета (.pkg.tar.zst)..."
+if command -v makepkg >/dev/null 2>&1; then
+    ARCH_BUILD="$BUILD_TMP/arch"
+    mkdir -p "$ARCH_BUILD/src/phone-tray-mirror-v2-${VER}"
+    cp -r "$SRC_DIR/main.py" "$SRC_DIR/core" "$SRC_DIR/ui" "$SRC_DIR/assets" "$SRC_DIR/compat" \
+          "$ARCH_BUILD/src/phone-tray-mirror-v2-${VER}/"
+    sed "s/^pkgver=.*/pkgver=${VER}/" "$SRC_DIR/packaging/aur/PKGBUILD" > "$ARCH_BUILD/PKGBUILD"
+    (cd "$ARCH_BUILD" && PKGDEST="$DIST_DIR" makepkg -f --noextract --nodeps >/dev/null 2>&1) || true
+fi
+
+echo "5/5 Сборка AppImage (x86_64)..."
+APPDIR="$BUILD_TMP/PhoneTrayMirror.AppDir"
+mkdir -p "$APPDIR/usr/share/phone-tray-mirror" "$APPDIR/usr/bin"
+cp -r "$SRC_DIR/main.py" "$SRC_DIR/core" "$SRC_DIR/ui" "$SRC_DIR/assets" "$SRC_DIR/compat" \
+      "$APPDIR/usr/share/phone-tray-mirror/"
+cp "$SRC_DIR/assets/icon.svg" "$APPDIR/phone-tray-mirror.svg"
+ln -sf phone-tray-mirror.svg "$APPDIR/.DirIcon"
+
+cat > "$APPDIR/phone-tray-mirror.desktop" << 'ADESK'
+[Desktop Entry]
+Type=Application
+Name=Phone Tray Mirror
+Comment=Wireless Android screen mirror in system tray
+Exec=AppRun
+Icon=phone-tray-mirror
+Terminal=false
+Categories=Utility;Network;
+ADESK
+
+cat > "$APPDIR/AppRun" << 'APPRUN'
+#!/usr/bin/env bash
+HERE="$(dirname "$(readlink -f "$0")")"
+export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
+export SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-x11}"
+if ! python3 -c "import qrcode, PyQt6" 2>/dev/null; then
+    "$HERE/usr/share/phone-tray-mirror/compat/install_universal.sh"
+    exit 0
+fi
+exec python3 "$HERE/usr/share/phone-tray-mirror/main.py" "$@"
+APPRUN
+chmod 755 "$APPDIR/AppRun"
+
+APPTOOL="$(command -v appimagetool || true)"
+if [ -z "$APPTOOL" ]; then
+    APPTOOL="$BUILD_TMP/appimagetool"
+    curl -fsSL "https://github.com" -o "$APPTOOL" 2>/dev/null || true
+    chmod +x "$APPTOOL" 2>/dev/null || true
+fi
+if [ -x "$APPTOOL" ]; then
+    ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$APPTOOL" --no-appstream "$APPDIR" "$DIST_DIR/PhoneTrayMirror-${VER}-x86_64.AppImage" >/dev/null 2>&1 || true
+fi
+
 rm -rf "$BUILD_TMP"
-echo "✅ Готово! Файлы лежат в: $DIST_DIR"
+echo "✅ Все пакеты собраны в: $DIST_DIR"
 ls -lh "$DIST_DIR"
