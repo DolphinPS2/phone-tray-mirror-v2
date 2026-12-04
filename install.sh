@@ -1,17 +1,29 @@
 #!/usr/bin/env bash
 set -e
-DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+INSTALL_DIR="$HOME/.local/share/phone-tray-mirror"
 BIN_DIR="$HOME/.local/bin"
 APP_DIR="$HOME/.local/share/applications"
 AUTO_DIR="$HOME/.config/autostart"
-mkdir -p "$BIN_DIR" "$APP_DIR" "$AUTO_DIR"
+mkdir -p "$INSTALL_DIR" "$BIN_DIR" "$APP_DIR" "$AUTO_DIR"
+
+if [ "$SRC_DIR" != "$INSTALL_DIR" ]; then
+    rm -rf "$INSTALL_DIR/core" "$INSTALL_DIR/ui" "$INSTALL_DIR/assets"
+    cp -r "$SRC_DIR/main.py" "$SRC_DIR/core" "$SRC_DIR/ui" "$SRC_DIR/assets" "$INSTALL_DIR/"
+fi
 
 cat > "$BIN_DIR/phone-tray-mirror" << WRAP
 #!/usr/bin/env bash
-cd "$DIR" || exit 1
-exec python3 "$DIR/main.py" "\$@"
+cd "$INSTALL_DIR" || exit 1
+exec python3 "$INSTALL_DIR/main.py" "\$@"
 WRAP
 chmod +x "$BIN_DIR/phone-tray-mirror"
+
+for rc in "$HOME/.bashrc" "$HOME/.zshrc"; do
+    if [ -f "$rc" ] && ! grep -q '\.local/bin' "$rc"; then
+        echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$rc"
+    fi
+done
 
 cat > "$APP_DIR/phone-tray-mirror.desktop" << DESK
 [Desktop Entry]
@@ -19,7 +31,7 @@ Type=Application
 Name=Phone Tray Mirror
 Comment=Wireless Android screen mirror in system tray
 Exec=$BIN_DIR/phone-tray-mirror
-Icon=$DIR/assets/icon.svg
+Icon=$INSTALL_DIR/assets/icon.svg
 Terminal=false
 Categories=Utility;Network;
 DESK
@@ -35,6 +47,9 @@ fi
 
 if ! python3 -c "import qrcode, PyQt6" 2>/dev/null; then
     echo "⚠ Устанавливаю Python-зависимости (qrcode, pillow, PyQt6)..."
-    python3 -m pip install --user qrcode pillow PyQt6
+    python3 -m pip install --user --break-system-packages qrcode pillow PyQt6 2>/dev/null || python3 -m pip install --user qrcode pillow PyQt6
 fi
-echo "✅ Установка завершена. Запуск: phone-tray-mirror"
+
+pkill -f "phone-tray-mirror/main.py" 2>/dev/null || true
+nohup "$BIN_DIR/phone-tray-mirror" >/dev/null 2>&1 &
+echo "✅ Установка завершена! Программа запущена в системном трее."
