@@ -1,14 +1,19 @@
-name: Build Snap Package
+name: Build & Publish Snap
 
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'build-only or publish'
+        required: true
+        default: 'publish'
   push:
     paths:
       - 'snap/snapcraft.yaml'
       - '.github/workflows/snap.yml'
 
 jobs:
-  build-snap:
+  build-and-publish:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -19,3 +24,10 @@ jobs:
         with:
           name: phone-tray-mirror-snap
           path: '*.snap'
+      - name: Publish to Snap Store
+        if: env.SNAPCRAFT_STORE_CREDENTIALS != ''
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+        run: |
+          sudo snap install snapcraft --classic
+          snapcraft upload --release=stable *.snap
