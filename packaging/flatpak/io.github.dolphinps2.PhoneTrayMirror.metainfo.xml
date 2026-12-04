@@ -20,15 +20,15 @@
   <screenshots>
     <screenshot type="default">
       <caption>System tray menu and floating Android mirror widget with animated ARGB border</caption>
-      <image>https://raw.https://githubusercontent.com/tray_menu_mirror.png</image>
+      <image>https://raw.githubusercontent.com/DolphinPS2/phone-tray-mirror-v2/main/assets/screenshots://githubusercontent.com/tray_menu_mirror.png</image>
     </screenshot>
     <screenshot>
       <caption>Portrait floating phone widget docked cleanly above the panel</caption>
-      <image>https://raw.https://githubusercontent.com/portrait_widget.png</image>
+      <image>https://raw.githubusercontent.com/DolphinPS2/phone-tray-mirror-v2/main/assets/screenshots://githubusercontent.com/portrait_widget.png</image>
     </screenshot>
     <screenshot>
       <caption>Automatic landscape orientation sync with ARGB glow</caption>
-      <image>https://raw.https://githubusercontent.com/landscape_widget.png</image>
+      <image>https://raw.githubusercontent.com/DolphinPS2/phone-tray-mirror-v2/main/assets/screenshots://githubusercontent.com/landscape_widget.png</image>
     </screenshot>
   </screenshots>
   <releases>
