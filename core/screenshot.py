@@ -3,6 +3,7 @@ import subprocess
 import time
 from PyQt6.QtCore import QThread, pyqtSignal
 from core import mdns_qr
+from core.i18n import t
 
 
 class ScreenshotWorker(QThread):
@@ -18,7 +19,7 @@ class ScreenshotWorker(QThread):
         if not serial:
             resolved = mdns_qr.resolve_endpoint(self.active_id)
             if not resolved:
-                self.finished_shot.emit(False, "Смартфон не найден в сети")
+                self.finished_shot.emit(False, t("phone_offline"))
                 return
             serial = resolved[0]
 
@@ -38,6 +39,6 @@ class ScreenshotWorker(QThread):
                     f.write(png_data)
                 self.finished_shot.emit(True, out_path)
             else:
-                self.finished_shot.emit(False, "Смартфон вернул некорректные данные")
+                self.finished_shot.emit(False, t("bad_png"))
         except Exception as e:
             self.finished_shot.emit(False, str(e))

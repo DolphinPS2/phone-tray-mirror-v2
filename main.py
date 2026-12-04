@@ -59,6 +59,7 @@ from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from core import deps, mdns_qr
+from core.i18n import t, get_lang_mode, set_lang_mode
 from core.screenshot import ScreenshotWorker
 from ui.rgb_border import RgbBorderOverlay
 from ui.wizard import PairingWizard
@@ -150,7 +151,7 @@ class PhoneTrayApp:
         active_id = data.get("active_id", "")
         devices = data.get("devices", {})
 
-        add_act = QAction("➕ Подключить смартфон (QR / USB)...", self.menu)
+        add_act = QAction(t("add_device"), self.menu)
         add_act.triggered.connect(self.open_wizard)
         self.menu.addAction(add_act)
 
@@ -164,36 +165,45 @@ class PhoneTrayApp:
                 self.menu.addAction(act)
 
         self.menu.addSeparator()
-        zoom_act = QAction("🔍 Крупный масштаб 1:1 (для чтения)", self.menu)
+        zoom_act = QAction(t("zoom_135"), self.menu)
         zoom_act.setCheckable(True)
         zoom_act.setChecked(self.zoom_mode)
         zoom_act.triggered.connect(self.toggle_zoom)
         self.menu.addAction(zoom_act)
 
-        rgb_act = QAction("🌈 ARGB-подсветка рамки", self.menu)
+        rgb_act = QAction(t("rgb_border"), self.menu)
         rgb_act.setCheckable(True)
         rgb_act.setChecked(self.enable_rgb)
         rgb_act.triggered.connect(self.toggle_rgb)
         self.menu.addAction(rgb_act)
 
-        awake_act = QAction("☕ Не выключать экран", self.menu)
+        awake_act = QAction(t("stay_awake"), self.menu)
         awake_act.setCheckable(True)
         awake_act.setChecked(self.stay_awake)
         awake_act.triggered.connect(self.toggle_stay_awake)
         self.menu.addAction(awake_act)
 
         if active_id and active_id in devices:
-            shot_act = QAction("📸 Сделать скриншот телефона", self.menu)
+            shot_act = QAction(t("screenshot"), self.menu)
             shot_act.triggered.connect(self.take_screenshot)
             self.menu.addAction(shot_act)
 
         if self.scrcpy_proc and self.scrcpy_proc.poll() is None:
-            disc_act = QAction("⏹ Полностью отключить смартфон", self.menu)
+            disc_act = QAction(t("disconnect"), self.menu)
             disc_act.triggered.connect(self.force_disconnect)
             self.menu.addAction(disc_act)
 
         self.menu.addSeparator()
-        quit_act = QAction("Выход", self.menu)
+        lang_menu = self.menu.addMenu(t("lang_menu"))
+        cur_lang = get_lang_mode()
+        for code, title in (("auto", t("lang_auto")), ("ru", "Русский"), ("en", "English")):
+            l_act = QAction(title, lang_menu)
+            l_act.setCheckable(True)
+            l_act.setChecked(cur_lang == code)
+            l_act.triggered.connect(lambda checked, c=code: (set_lang_mode(c), self._rebuild_menu()))
+            lang_menu.addAction(l_act)
+
+        quit_act = QAction(t("quit"), self.menu)
         quit_act.triggered.connect(self._quit)
         self.menu.addAction(quit_act)
 
@@ -203,6 +213,7 @@ class PhoneTrayApp:
             self.wizard.activateWindow()
             return
         self.wizard = PairingWizard()
+        self.wizard.on_lang_changed = self._rebuild_menu
         self.wizard.device_paired.connect(self._on_device_paired)
         self.wizard.show()
 
@@ -333,7 +344,7 @@ class PhoneTrayApp:
         self._shot_worker = ScreenshotWorker(active_id, serial)
         self._shot_worker.finished_shot.connect(
             lambda ok, msg: self.tray.showMessage(
-                "Скриншот сохранён" if ok else "Ошибка скриншота",
+                t("shot_saved") if ok else t("shot_err"),
                 msg,
                 QSystemTrayIcon.MessageIcon.Information if ok else QSystemTrayIcon.MessageIcon.Warning,
                 3500

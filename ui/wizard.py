@@ -72,7 +72,7 @@ class ManualCodeWorker(QThread):
                         hw_id, name = mdns_qr.register_connected_device(f"{c_ip}:{c_port}", "")
                         self.finished_pair.emit(True, hw_id, name)
                         return
-        self.finished_pair.emit(False, "", "Не удалось сопрячь. Убедитесь, что окно с кодом открыто на телефоне.")
+        self.finished_pair.emit(False, "", t("wiz_pair_fail"))
 
 class PkexecWorker(QThread):
     done = pyqtSignal(bool, str)
@@ -85,7 +85,7 @@ class PkexecWorker(QThread):
         try:
             res = subprocess.run(self.cmd, capture_output=True, text=True, timeout=600)
             ok = res.returncode == 0
-            msg = res.stdout.strip() if ok else (res.stderr.strip() or "Отменено")
+            msg = res.stdout.strip() if ok else (res.stderr.strip() or t("wiz_cancelled"))
             self.done.emit(ok, msg)
         except Exception as e:
             self.done.emit(False, str(e))
@@ -96,7 +96,7 @@ class PairingWizard(QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Phone Tray Mirror — Подключение смартфона")
+        self.setWindowTitle(t("wiz_title"))
         self.setFixedSize(470, 540)
         self.service_name = ""
         self.password = ""
@@ -105,7 +105,7 @@ class PairingWizard(QDialog):
 
         layout = QVBoxLayout(self)
 
-        self.deps_banner = QPushButton("⚠ Установить недостающие пакеты (scrcpy / adb / avahi)")
+        self.deps_banner = QPushButton(t("wiz_deps_btn"))
         self.deps_banner.setStyleSheet("background:#d9534f; color:white; font-weight:bold; padding:8px; border-radius:6px;")
         self.deps_banner.clicked.connect(self._install_deps)
         layout.addWidget(self.deps_banner)
@@ -117,10 +117,10 @@ class PairingWizard(QDialog):
         self._refresh_banners()
 
 
-        tabs = QTabWidget()
+        self.tabs = QTabWidget()
         self._tabs = tabs
-        tabs.currentChanged.connect(self._on_tab_changed)
-        layout.addWidget(tabs)
+        self.tabs.currentChanged.connect(self._on_tab_changed)
+        layout.addWidget(self.tabs)
 
         # Вкладка 1: QR-код
         qr_tab = QWidget()
@@ -130,23 +130,21 @@ class PairingWizard(QDialog):
         self.qr_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         qr_lay.addWidget(self.qr_label)
         qr_hint = QLabel(
-            "1. Откройте на смартфоне <b>Настройки → Для разработчиков → Отладка по Wi-Fi</b>.<br>"
-            "2. Нажмите <b>«Подключить устройство по QR-коду»</b> и наведите камеру сюда."
+            t("wiz_qr_hint")
         )
-        qr_hint.setWordWrap(True)
-        qr_lay.addWidget(qr_hint)
-        refresh_btn = QPushButton("Обновить QR-код")
-        refresh_btn.clicked.connect(self._restart_qr_worker)
-        qr_lay.addWidget(refresh_btn)
-        tabs.addTab(qr_tab, "1. По QR-коду")
+        self.qr_hint.setWordWrap(True)
+        qr_lay.addWidget(self.qr_hint)
+        self.refresh_btn = QPushButton(t("wiz_qr_refresh"))
+        self.refresh_btn.clicked.connect(self._restart_qr_worker)
+        qr_lay.addWidget(self.refresh_btn)
+        self.tabs.addTab(qr_tab, t("wiz_tab_qr"))
 
         # Вкладка 2: По 6-значному коду
         code_tab = QWidget()
         code_lay = QVBoxLayout(code_tab)
         code_lay.setAlignment(Qt.AlignmentFlag.AlignCenter)
         code_info = QLabel(
-            "1. Нажмите <b>«Подключить устройство с помощью кода подключения»</b>.<br>"
-            "2. Введите ниже <b>только 6 цифр</b> с экрана телефона:"
+            t("wiz_code_hint")
         )
         code_info.setWordWrap(True)
         code_lay.addWidget(code_info)
@@ -156,30 +154,36 @@ class PairingWizard(QDialog):
         self.code_input.setPlaceholderText("482910")
         self.code_input.setMaxLength(6)
         self.code_input.setStyleSheet("font-size: 20px; padding: 6px; letter-spacing: 4px;")
-        self.pair_btn = QPushButton("Подключить")
+        self.pair_btn = QPushButton(t("wiz_pair_btn"))
         self.pair_btn.setStyleSheet("font-size: 15px; padding: 8px 16px; font-weight: bold;")
         self.pair_btn.clicked.connect(self._pair_by_6_digits)
         row.addWidget(self.code_input)
         row.addWidget(self.pair_btn)
         code_lay.addLayout(row)
-        tabs.addTab(code_tab, "2. По 6-значному коду")
+        self.tabs.addTab(code_tab, t("wiz_tab_code"))
 
         # Вкладка 3: USB
         usb_tab = QWidget()
         usb_lay = QVBoxLayout(usb_tab)
         usb_lay.setAlignment(Qt.AlignmentFlag.AlignCenter)
         usb_info = QLabel(
-            "<h3>Подключение по USB-кабелю за 3 секунды</h3>"
-            "<p>Просто воткните USB-кабель от телефона в ПК — программа сама настроит Wi-Fi и напишет, когда кабель можно вытащить!</p>"
+            t("wiz_usb_hint")
         )
         usb_info.setWordWrap(True)
         usb_lay.addWidget(usb_info)
-        tabs.addTab(usb_tab, "3. По кабелю USB")
+        self.tabs.addTab(usb_tab, t("wiz_tab_usb"))
 
-        self.status_lbl = QLabel("Ожидание сканирования QR-кода, ввода 6 цифр или кабеля USB...")
+        self.status_lbl = QLabel(t("wiz_status_wait"))
         self.status_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.status_lbl.setStyleSheet("color: #2ecc71; font-weight: bold; padding: 8px;")
-        layout.addWidget(self.status_lbl)
+        from PyQt6.QtWidgets import QHBoxLayout
+        bottom_bar = QHBoxLayout()
+        bottom_bar.addWidget(self.status_lbl, 1)
+        self.lang_btn = QPushButton(t("wiz_lang_btn"))
+        self.lang_btn.setFixedWidth(96)
+        self.lang_btn.clicked.connect(self._toggle_wizard_lang)
+        bottom_bar.addWidget(self.lang_btn)
+        layout.addLayout(bottom_bar)
 
         self._restart_qr_worker()
 
@@ -203,7 +207,7 @@ class PairingWizard(QDialog):
 
     def _install_deps(self):
         self.deps_banner.setEnabled(False)
-        self.deps_banner.setText("⏳ Установка пакетов... (введите пароль в окне pkexec)")
+        self.deps_banner.setText(t("wiz_deps_wait"))
         self._pkexec_worker = PkexecWorker(
             ["pkexec", "bash", "-c", deps._deps_install_cmd()]
         )
@@ -212,12 +216,12 @@ class PairingWizard(QDialog):
 
     def _on_deps_installed(self, ok, msg):
         self.deps_banner.setEnabled(True)
-        self.deps_banner.setText("⚠ Установить недостающие пакеты (scrcpy / adb / avahi)")
+        self.deps_banner.setText(t("wiz_deps_btn"))
         self._refresh_banners()
         if ok:
-            self.status_lbl.setText("✅ Зависимости установлены!")
+            self.status_lbl.setText(t("wiz_deps_ok"))
         else:
-            QMessageBox.warning(self, "Ошибка установки", msg)
+            QMessageBox.warning(self, t("wiz_deps_err"), msg)
 
     def _allow_mdns_firewall(self):
         self.fw_banner.setEnabled(False)
@@ -251,10 +255,10 @@ class PairingWizard(QDialog):
     def _pair_by_6_digits(self):
         code = self.code_input.text().strip()
         if len(code) != 6 or not code.isdigit():
-            self.status_lbl.setText("Введите ровно 6 цифр с экрана смартфона!")
+            self.status_lbl.setText(t("wiz_bad_code"))
             return
         self.pair_btn.setEnabled(False)
-        self.status_lbl.setText("Ищем смартфон в сети и подключаем...")
+        self.status_lbl.setText(t("wiz_searching"))
         self.code_worker = ManualCodeWorker(code)
         self.code_worker.finished_pair.connect(self._on_manual_done)
         self.code_worker.start()
@@ -278,3 +282,20 @@ class PairingWizard(QDialog):
             self.bg_worker.stop()
             self.bg_worker.wait(2000)
         super().closeEvent(event)
+
+    def _toggle_wizard_lang(self):
+        set_lang_mode("en" if is_ru() else "ru")
+        self.setWindowTitle(t("wiz_title"))
+        self.deps_banner.setText(t("wiz_deps_btn"))
+        self.tabs.setTabText(0, t("wiz_tab_qr"))
+        self.tabs.setTabText(1, t("wiz_tab_code"))
+        self.tabs.setTabText(2, t("wiz_tab_usb"))
+        self.qr_hint.setText(t("wiz_qr_hint"))
+        self.refresh_btn.setText(t("wiz_qr_refresh"))
+        self.code_hint.setText(t("wiz_code_hint"))
+        self.pair_btn.setText(t("wiz_pair_btn"))
+        self.usb_hint.setText(t("wiz_usb_hint"))
+        self.status_lbl.setText(t("wiz_status_wait"))
+        self.lang_btn.setText(t("wiz_lang_btn"))
+        if hasattr(self, "on_lang_changed") and callable(self.on_lang_changed):
+            self.on_lang_changed()
