@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'build-only or publish'
+        description: 'publish or auth-link'
         required: true
         default: 'publish'
   push:
@@ -13,7 +13,28 @@ on:
       - '.github/workflows/snap.yml'
 
 jobs:
+  auth-link:
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'auth-link'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Print Ubuntu One browser login link
+        run: |
+          sudo snap install snapcraft --classic
+          expect -c '
+            set timeout 300
+            spawn snapcraft export-login --snaps=phone-tray-mirror --channels=stable /tmp/creds.txt
+            expect {
+              "Opening an authorization web page" { exp_continue }
+              -re "https://ubuntu.com\[^\r\n\]+" {
+                puts "\n=== ОТКРОЙТЕ ЭТУ ССЫЛКУ В БРАУЗЕРЕ ===\n$expect_out(0,string)\n======================================\n"
+                exp_continue
+              }
+              eof
+            }
+          ' || true
+
   build-and-publish:
+    if: github.event.inputs.mode != 'auth-link'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
