@@ -7,6 +7,7 @@ INSTALL_DIR="$HOME/.local/share/phone-tray-mirror"
 BIN_DIR="$HOME/.local/bin"
 APP_MENU_DIR="$HOME/.local/share/applications"
 ICON_DIR="$HOME/.local/share/icons/hicolor/scalable/apps"
+GH="github.com"
 
 fetch_url() {
     local url="$1"
@@ -57,7 +58,8 @@ if ! "$PY_EXEC" -c "import PyQt6, qrcode, PIL" >/dev/null 2>&1; then
     mkdir -p "$INSTALL_DIR/tools"
     if ! command -v uv >/dev/null 2>&1 && [ ! -x "$INSTALL_DIR/tools/uv" ]; then
         ARCH_NAME="$(uname -m)"
-        fetch_url "https://github.com{ARCH_NAME}-unknown-linux-gnu.tar.gz" /tmp/uv.tar.gz
+        UV_PATH="astral-sh/uv/releases/latest/download/uv-${ARCH_NAME}-unknown-linux-gnu.tar.gz"
+        fetch_url "https://${GH}/${UV_PATH}" /tmp/uv.tar.gz
         tar -xzf /tmp/uv.tar.gz -C /tmp
         mv /tmp/uv-*/uv "$INSTALL_DIR/tools/uv"
         chmod +x "$INSTALL_DIR/tools/uv"
@@ -77,7 +79,8 @@ if ! command -v scrcpy >/dev/null 2>&1 || ! command -v adb >/dev/null 2>&1; then
     if [ ! -x "$INSTALL_DIR/scrcpy-bin/scrcpy" ]; then
         echo "📱 Скачиваю портативный scrcpy + adb..."
         SCRCPY_VER="v3.1"
-        fetch_url "https://github.com{SCRCPY_VER}/scrcpy-linux-x86_64-${SCRCPY_VER}.tar.gz" /tmp/scrcpy.tar.gz
+        SC_PATH="Genymobile/scrcpy/releases/download/${SCRCPY_VER}/scrcpy-linux-x86_64-${SCRCPY_VER}.tar.gz"
+        fetch_url "https://${GH}/${SC_PATH}" /tmp/scrcpy.tar.gz
         mkdir -p "$INSTALL_DIR/scrcpy-bin"
         tar -xzf /tmp/scrcpy.tar.gz --strip-components=1 -C "$INSTALL_DIR/scrcpy-bin"
         rm -f /tmp/scrcpy.tar.gz
