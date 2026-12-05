@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'publish or auth-link'
+        description: 'build-only or publish'
         required: true
         default: 'publish'
   push:
@@ -13,37 +13,7 @@ on:
       - '.github/workflows/snap.yml'
 
 jobs:
-  auth-link:
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'auth-link'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-    steps:
-      - name: Authorize Snapcraft via Browser & Save Secret
-        env:
-          GH_TOKEN: ${{ secrets.ADMIN_GH_TOKEN || github.token }}
-        run: |
-          sudo snap install snapcraft --classic
-          script -q -f -c "snapcraft export-login --snaps=phone-tray-mirror --channels=stable /tmp/creds.txt" /tmp/snap_login.log &
-          PID=$!
-          for i in $(seq 1 60); do
-            if grep -qE "https://[a-zA-Z0-9./?=&_-]+" /tmp/snap_login.log 2>/dev/null; then
-              echo "=== ОТКРОЙТЕ ЭТУ ССЫЛКУ В БРАУЗЕРЕ ==="
-              grep -oE "https://[a-zA-Z0-9./?=&_-]+" /tmp/snap_login.log | head -n 1
-              echo "======================================"
-              break
-            fi
-            sleep 1
-          done
-          wait $PID || true
-          if [ -s /tmp/creds.txt ]; then
-            echo "=== TOKEN_READY ==="
-            cat /tmp/creds.txt
-            echo "=== END_TOKEN ==="
-          fi
-
   build-and-publish:
-    if: github.event.inputs.mode != 'auth-link'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -55,7 +25,7 @@ jobs:
           name: phone-tray-mirror-snap
           path: '*.snap'
       - name: Publish to Snap Store
-        if: env.SNAPCRAFT_STORE_CREDENTIALS != ''
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'publish' && env.SNAPCRAFT_STORE_CREDENTIALS != ''
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
         run: |
