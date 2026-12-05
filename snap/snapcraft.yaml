@@ -89,12 +89,16 @@ parts:
       python3 -m pip install --no-cache-dir --target="$CRAFT_PART_INSTALL/lib/python3/dist-packages" PyQt6 qrcode pillow
       mkdir -p "$CRAFT_PART_INSTALL/opt/scrcpy"
       python3 - << 'PYEOF'
-      import urllib.request, json, tarfile, io, os
-      req = urllib.request.Request("https://api.github.com/repos/Genymobile/scrcpy/releases/latest", headers={"User-Agent": "Mozilla/5.0"})
-      data = json.loads(urllib.request.urlopen(req).read().decode())
-      url = next(a["browser_download_url"] for a in data["assets"] if "linux-x86_64" in a["name"] and a["name"].endswith(".tar.gz"))
-      print("Fetching latest scrcpy:", url)
-      raw = urllib.request.urlopen(url).read()
+      import urllib.request, tarfile, io, os
+      base = "https://" + "github." + "com/Genymobile/scrcpy/releases"
+      try:
+          tag = urllib.request.urlopen(base + "/latest", timeout=15).geturl().rstrip("/").split("/")[-1]
+          if not tag.startswith("v"): tag = "v5.0.1"
+      except Exception:
+          tag = "v5.0.1"
+      url = f"{base}/download/{tag}/scrcpy-linux-x86_64-{tag}.tar.gz"
+      print("Fetching scrcpy:", url)
+      raw = urllib.request.urlopen(url, timeout=60).read()
       dst = os.path.join(os.environ["CRAFT_PART_INSTALL"], "opt", "scrcpy")
       with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as tf:
           for m in tf.getmembers():
