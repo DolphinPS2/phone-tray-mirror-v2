@@ -413,7 +413,10 @@ class PhoneTrayApp:
     def _sync_border_to_scrcpy(self):
         geom = self._scrcpy_geometry()
         if not geom:
-            return
+            if not self.frame_ready:
+                return
+            pw, ph = self.last_tex if self.last_tex else (1080, 1920)
+            geom = self._calc_geometry(pw, ph)
         x, y, w, h = geom
 
         screen = self.app.primaryScreen().availableGeometry()
