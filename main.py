@@ -380,6 +380,8 @@ class PhoneTrayApp:
             f"--window-y={y}",
             f"--window-width={w}",
             f"--window-height={h}",
+            f"--window-width={w}",
+            f"--window-height={h}",
         ]
         env = os.environ.copy()
         env["SDL_VIDEODRIVER"] = "x11"; env["SDL_VIDEO_DRIVER"] = "x11"
