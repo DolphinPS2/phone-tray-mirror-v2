@@ -8,7 +8,7 @@
 
 ### Snap Store (Ubuntu & Linux)
 
-[![Get it from the Snap Store](https://snapcraft.io)](https://snapcraft.io)
+[![Get it from the Snap Store](https://snapcraft.io/static/images/badges/en/snap-store-black.svg)](https://snapcraft.io/phone-tray-mirror)
 
 ```bash
 sudo snap install phone-tray-mirror
