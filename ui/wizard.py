@@ -6,7 +6,7 @@ import os
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QLabel, QPushButton, QTabWidget, QWidget, QMessageBox, QLineEdit, QHBoxLayout
 )
-from core import deps, mdns_qr
+from core import bootstrap, deps, mdns_qr
 
 class BackgroundPairWorker(QThread):
     paired = pyqtSignal(str, str)
@@ -119,6 +119,11 @@ class PairingWizard(QDialog):
         self.fw_banner.setStyleSheet("background:#f0ad4e; color:black; font-weight:bold; padding:8px; border-radius:6px;")
         self.fw_banner.clicked.connect(self._allow_mdns_firewall)
         layout.addWidget(self.fw_banner)
+        self.snap_banner = QLabel()
+        self.snap_banner.setWordWrap(True)
+        self.snap_banner.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.snap_banner.setStyleSheet("background:#f0ad4e; color:black; font-weight:bold; padding:8px; border-radius:6px;")
+        layout.addWidget(self.snap_banner)
         self._refresh_banners()
 
 
@@ -196,8 +201,7 @@ class PairingWizard(QDialog):
         if index == 2:
             self.deps_banner.setVisible(False)
             self.fw_banner.setVisible(False)
-            # Не вызываем provision_usb_devices здесь напрямую! 
-            # Фоновый поток (BackgroundPairWorker) уже делает это без зависаний.
+            self.snap_banner.setVisible(False)
             self._restart_qr_worker()
         else:
             self._refresh_banners()
@@ -206,6 +210,12 @@ class PairingWizard(QDialog):
         return False
 
     def _refresh_banners(self):
+        if os.environ.get("SNAP"):
+            self.deps_banner.setVisible(False); self.fw_banner.setVisible(False)
+            plugs = bootstrap.get_missing_snap_plugs()
+            self.snap_banner.setText(t("wiz_snap_plugs").format(plugs=" && sudo snap connect phone-tray-mirror:".join(plugs)))
+            self.snap_banner.setVisible(bool(plugs)); return
+        self.snap_banner.setVisible(False)
         _, missing, _ = deps.get_missing_packages()
         self.deps_banner.setVisible(len(missing) > 0)
         self.fw_banner.setVisible(self._is_mdns_blocked_by_firewalld())
@@ -222,6 +232,11 @@ class PairingWizard(QDialog):
     def _on_deps_installed(self, ok, msg):
         self.deps_banner.setEnabled(True)
         self.deps_banner.setText(t("wiz_deps_btn"))
+        self.snap_banner = QLabel()
+        self.snap_banner.setWordWrap(True)
+        self.snap_banner.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.snap_banner.setStyleSheet("background:#f0ad4e; color:black; font-weight:bold; padding:8px; border-radius:6px;")
+        layout.addWidget(self.snap_banner)
         self._refresh_banners()
         if ok:
             self.status_lbl.setText(t("wiz_deps_ok"))
@@ -240,6 +255,11 @@ class PairingWizard(QDialog):
     def _on_firewall_done(self, ok, msg):
         self.fw_banner.setEnabled(True)
         self.fw_banner.setText("🛡 Разрешить mDNS в файрволе (нужно для подключения по QR-коду)")
+        self.snap_banner = QLabel()
+        self.snap_banner.setWordWrap(True)
+        self.snap_banner.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.snap_banner.setStyleSheet("background:#f0ad4e; color:black; font-weight:bold; padding:8px; border-radius:6px;")
+        layout.addWidget(self.snap_banner)
         self._refresh_banners()
         if ok:
             self.status_lbl.setText("✅ Порт mDNS открыт! Теперь QR-код сработает мгновенно.")

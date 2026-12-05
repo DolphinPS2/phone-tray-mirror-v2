@@ -6,6 +6,8 @@ REQUIRED_BINS = {
     "adb": {"arch": "android-tools", "debian": "adb", "fedora": "android-tools", "suse": "android-tools"},
     "scrcpy": {"arch": "scrcpy", "debian": "scrcpy", "fedora": "scrcpy", "suse": "scrcpy"},
     "avahi-browse": {"arch": "avahi", "debian": "avahi-utils", "fedora": "avahi-tools", "suse": "avahi-utils"},
+    "xdotool": {"arch": "xdotool", "debian": "xdotool", "fedora": "xdotool", "suse": "xdotool"},
+    "xwininfo": {"arch": "xorg-xwininfo", "debian": "x11-utils", "fedora": "xwininfo", "suse": "xwininfo"},
 }
 
 # Пакеты, которые нужны всегда, даже если бинарник уже есть (например, сам демон avahi)

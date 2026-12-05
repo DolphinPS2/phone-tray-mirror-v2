@@ -24,6 +24,7 @@ apps:
     environment:
       QT_QPA_PLATFORM: xcb
       SDL_VIDEODRIVER: x11
+      SDL_VIDEO_DRIVER: x11
       LD_LIBRARY_PATH: $SNAP/opt/scrcpy:$SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR:$SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/android:$SNAP/usr/lib:$LD_LIBRARY_PATH
     plugs:
       - desktop
@@ -89,7 +90,7 @@ parts:
       mkdir -p "$CRAFT_PART_INSTALL/opt/scrcpy"
       python3 - << 'PYEOF'
       import urllib.request, json, tarfile, io, os
-      req = urllib.request.Request("https://github.com", headers={"User-Agent": "Mozilla/5.0"})
+      req = urllib.request.Request("https://api.github.com/repos/Genymobile/scrcpy/releases/latest", headers={"User-Agent": "Mozilla/5.0"})
       data = json.loads(urllib.request.urlopen(req).read().decode())
       url = next(a["browser_download_url"] for a in data["assets"] if "linux-x86_64" in a["name"] and a["name"].endswith(".tar.gz"))
       print("Fetching latest scrcpy:", url)

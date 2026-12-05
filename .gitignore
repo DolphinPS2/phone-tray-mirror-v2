@@ -16,3 +16,4 @@ devices.json
 ptm_context_handoff.txt
 
 !assets/screenshots/*.png
+scripts/

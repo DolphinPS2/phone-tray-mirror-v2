@@ -14,45 +14,9 @@ import urllib.request
 import zipfile
 
 
-def _bootstrap_modern_adb():
-    user_bin = os.path.expanduser("~/.local/share/phone-tray-mirror/scrcpy-bin")
-    os.makedirs(user_bin, exist_ok=True)
-    os.environ["PATH"] = f"{user_bin}:{os.environ.get('PATH', '')}"
-
-    def _ver(bin_path):
-        try:
-            out = subprocess.check_output([bin_path, "version"], text=True, timeout=2)
-            m = re.search(r"Version\s+(\d+)\.", out)
-            return int(m.group(1)) if m else 0
-        except Exception:
-            return 0
-
-    local_adb = os.path.join(user_bin, "adb")
-    if os.path.exists(local_adb) and _ver(local_adb) >= 31:
-        return
-    sys_adb = shutil.which("adb")
-    if sys_adb and _ver(sys_adb) >= 31:
-        return
-
-    zip_path = "/tmp/pt-modern.zip"
-    try:
-        urllib.request.urlretrieve("https://dl.google.com/android/repository/platform-tools-latest-linux.zip", zip_path)
-        with zipfile.ZipFile(zip_path, "r") as zf:
-            for member in ("platform-tools/adb", "platform-tools/lib64/libc++.so"):
-                if member in zf.namelist():
-                    dst = os.path.join(user_bin, os.path.basename(member))
-                    with zf.open(member) as s, open(dst, "wb") as d:
-                        d.write(s.read())
-                    os.chmod(dst, 0o755)
-        subprocess.run(["pkill", "-9", "adb"], stderr=subprocess.DEVNULL)
-    except Exception:
-        pass
-    finally:
-        if os.path.exists(zip_path):
-            os.remove(zip_path)
-
-
-_bootstrap_modern_adb()
+from core import bootstrap
+bootstrap.bootstrap_modern_adb()
+bootstrap.bootstrap_modern_scrcpy()
 
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QAction, QIcon
@@ -142,7 +106,7 @@ class PhoneTrayApp:
 
         _, missing, _ = deps.get_missing_packages()
         devs = mdns_qr.load_devices().get("devices", {})
-        if missing or not devs:
+        if (not os.environ.get("SNAP") and missing) or not devs:
             QTimer.singleShot(300, self.open_wizard)
 
     def _rebuild_menu(self):
@@ -355,6 +319,9 @@ class PhoneTrayApp:
     def toggle_stay_awake(self):
         self.stay_awake = not self.stay_awake
         self._rebuild_menu()
+        if self.current_serial:
+            mode = "true" if self.stay_awake else "false"
+            subprocess.Popen(["adb", "-s", self.current_serial, "shell", "svc", "power", "stayon", mode], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self._sync_overlay_visibility()
         QTimer.singleShot(150, self._sync_overlay_visibility)
 
@@ -406,6 +373,7 @@ class PhoneTrayApp:
             "--always-on-top",
             "--no-clipboard-autosync",
             "--no-audio",
+            *( ["--stay-awake"] if self.stay_awake else [] ),
             "--max-size=1600",
             "--max-fps=30",
             f"--window-x={x}",
@@ -414,7 +382,7 @@ class PhoneTrayApp:
             f"--window-height={h}",
         ]
         env = os.environ.copy()
-        env["SDL_VIDEODRIVER"] = "x11"
+        env["SDL_VIDEODRIVER"] = "x11"; env["SDL_VIDEO_DRIVER"] = "x11"
         self.scrcpy_proc = subprocess.Popen(args, stdout=log_f, stderr=subprocess.STDOUT, env=env)
         QTimer.singleShot(800, lambda: subprocess.run(["adb", "-s", serial, "shell", "input", "keyevent", "224"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
         self._rebuild_menu()
@@ -546,6 +514,8 @@ class PhoneTrayApp:
                     pass
 
     def force_disconnect(self):
+        if self.current_serial and self.stay_awake:
+            subprocess.Popen(["adb", "-s", self.current_serial, "shell", "svc", "power", "stayon", "false"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if self.scrcpy_proc and self.scrcpy_proc.poll() is None:
             self.scrcpy_proc.terminate()
             try:

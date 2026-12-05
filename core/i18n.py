@@ -63,6 +63,7 @@ STRINGS = {
     "wiz_cancelled": ("Отменено", "Cancelled"),
     "wiz_bad_code": ("Введите ровно 6 цифр с экрана смартфона!", "Enter all 6 digits from your phone screen!"),
     "wiz_searching": ("Ищем смартфон в сети и подключаем...", "Searching for phone on network and connecting..."),
+    "wiz_snap_plugs": ("⚠ Snap: выполните: sudo snap connect phone-tray-mirror:{plugs}", "⚠ Snap: run: sudo snap connect phone-tray-mirror:{plugs}"),
     "wiz_lang_btn": ("🌐 English", "🌐 Русский"),
 }
 
