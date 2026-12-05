@@ -13,7 +13,7 @@ REQUIRED_BINS = {
 # Пакеты, которые нужны всегда, даже если бинарник уже есть (например, сам демон avahi)
 ALWAYS_INSTALL = {
     "arch": ["avahi"],
-    "debian": ["avahi-daemon"],
+    "debian": ["avahi-daemon", "python3-pyqt6", "python3-qrcode", "python3-pil", "gnome-shell-extension-appindicator"],
     "fedora": ["avahi"],
     "suse": ["avahi"],
 }

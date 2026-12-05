@@ -53,3 +53,5 @@ fi
 pkill -f "[p]hone-tray-mirror/main.py" 2>/dev/null || true
 nohup "$BIN_DIR/phone-tray-mirror" >/dev/null 2>&1 &
 echo "✅ Установка завершена! Программа запущена в системном трее."
+
+sudo apt-get update && sudo apt-get install -y python3-pyqt6 python3-qrcode python3-pil adb avahi-utils xdotool wmctrl x11-utils gnome-shell-extension-appindicator
