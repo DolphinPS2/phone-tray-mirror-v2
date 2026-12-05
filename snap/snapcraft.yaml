@@ -24,7 +24,7 @@ apps:
     environment:
       QT_QPA_PLATFORM: xcb
       SDL_VIDEODRIVER: x11
-      LD_LIBRARY_PATH: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR:$SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/android:$SNAP/usr/lib:$LD_LIBRARY_PATH
+      LD_LIBRARY_PATH: $SNAP/opt/scrcpy:$SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR:$SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/android:$SNAP/usr/lib:$LD_LIBRARY_PATH
     plugs:
       - desktop
       - desktop-legacy
@@ -46,6 +46,10 @@ parts:
     source: .
     organize:
       assets/icon.svg: usr/share/icons/hicolor/scalable/apps/phone-tray-mirror.svg
+    build-packages:
+      - curl
+      - ca-certificates
+      - tar
     stage-packages:
       - python3
       - python3-pip
@@ -54,7 +58,6 @@ parts:
       - android-libbase
       - android-libcutils
       - android-liblog
-      - scrcpy
       - avahi-utils
       - xdotool
       - wmctrl
@@ -83,14 +86,31 @@ parts:
     override-build: |
       craftctl default
       python3 -m pip install --no-cache-dir --target="$CRAFT_PART_INSTALL/lib/python3/dist-packages" PyQt6 qrcode pillow
+      mkdir -p "$CRAFT_PART_INSTALL/opt/scrcpy"
+      python3 - << 'PYEOF'
+      import urllib.request, json, tarfile, io, os
+      req = urllib.request.Request("https://github.com", headers={"User-Agent": "Mozilla/5.0"})
+      data = json.loads(urllib.request.urlopen(req).read().decode())
+      url = next(a["browser_download_url"] for a in data["assets"] if "linux-x86_64" in a["name"] and a["name"].endswith(".tar.gz"))
+      print("Fetching latest scrcpy:", url)
+      raw = urllib.request.urlopen(url).read()
+      dst = os.path.join(os.environ["CRAFT_PART_INSTALL"], "opt", "scrcpy")
+      with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as tf:
+          for m in tf.getmembers():
+              if m.isfile():
+                  m.name = os.path.basename(m.name)
+                  tf.extract(m, dst)
+      os.chmod(os.path.join(dst, "scrcpy"), 0o755)
+      PYEOF
       mkdir -p "$CRAFT_PART_INSTALL/bin" "$CRAFT_PART_INSTALL/usr/share/applications"
       cat << 'RUNEOF' > "$CRAFT_PART_INSTALL/bin/phone-tray-mirror"
       #!/bin/sh
+      export PATH="$SNAP/opt/scrcpy:$PATH"
       export PYTHONPATH="$SNAP/lib/python3/dist-packages:$PYTHONPATH"
       export QT_PLUGIN_PATH="$SNAP/lib/python3/dist-packages/PyQt6/Qt6/plugins"
       export QT_QPA_PLATFORM_PLUGIN_PATH="$SNAP/lib/python3/dist-packages/PyQt6/Qt6/plugins/platforms"
-      export LD_LIBRARY_PATH="$SNAP/lib/python3/dist-packages/PyQt6/Qt6/lib:$SNAP/usr/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu/android:$SNAP/usr/lib:$LD_LIBRARY_PATH"
-      export SCRCPY_SERVER_PATH="$SNAP/usr/share/scrcpy/scrcpy-server"
+      export LD_LIBRARY_PATH="$SNAP/opt/scrcpy:$SNAP/lib/python3/dist-packages/PyQt6/Qt6/lib:$SNAP/usr/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu/android:$SNAP/usr/lib/x86_64-linux-gnu/pulseaudio:$SNAP/usr/lib:$LD_LIBRARY_PATH"
+      export SCRCPY_SERVER_PATH="$SNAP/opt/scrcpy/scrcpy-server"
       cd "$SNAP" || exit 1
       exec python3 "$SNAP/main.py" "$@"
       RUNEOF
