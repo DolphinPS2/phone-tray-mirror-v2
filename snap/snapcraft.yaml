@@ -1,67 +1,97 @@
 name: phone-tray-mirror
-title: Phone Tray Mirror
 base: core24
-version: '3.1.0'
-summary: Wireless Android screen mirror & floating widget for Linux
+version: '3.1.1'
+summary: Wireless Android screen mirror & floating widget for Linux desktops
 description: |
-  Lightweight Linux system tray utility that mirrors your Android phone screen
-  via scrcpy & wireless ADB with a smooth animated ARGB border, QR pairing,
-  1.35x reading zoom, and instant screenshots.
-license: MIT
-icon: assets/icon.svg
-website: https://github.com
-source-code: https://github.com
-issues: https://github.com
-contact: https://github.com
+  Phone Tray Mirror is a lightweight Linux system tray utility that mirrors your
+  Android smartphone screen over Wi-Fi (scrcpy + wireless ADB) inside a sleek
+  borderless floating widget with a smooth animated ARGB gradient frame.
+
+  Features:
+  - 3-way wireless pairing (Android QR code, 6-digit code, or USB tcpip 5555)
+  - Smooth animated ARGB conical gradient border synced to phone orientation
+  - 1.35x Reading Zoom, instant lossless PNG screenshots, and AOD/sleep detection
+  - Live English & Russian interface switcher
+
 grade: stable
 confinement: strict
-
-lint:
-  ignore:
-    - library
-    - gpu
+license: MIT
 
 apps:
   phone-tray-mirror:
     command: bin/phone-tray-mirror
+    desktop: usr/share/applications/phone-tray-mirror.desktop
     environment:
-      PYTHONPATH: $SNAP/share/phone-tray-mirror:$SNAP/usr/lib/python3/dist-packages
       QT_QPA_PLATFORM: xcb
       SDL_VIDEODRIVER: x11
+      LD_LIBRARY_PATH: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR:$SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/android:$SNAP/usr/lib:$LD_LIBRARY_PATH
     plugs:
       - desktop
       - desktop-legacy
       - wayland
       - x11
+      - unity7
       - opengl
       - network
       - network-bind
       - home
       - removable-media
       - raw-usb
-      - unity7
+      - adb-support
+      - avahi-observe
 
 parts:
   phone-tray-mirror:
     plugin: dump
     source: .
     organize:
-      main.py: share/phone-tray-mirror/main.py
-      core: share/phone-tray-mirror/core
-      ui: share/phone-tray-mirror/ui
-      assets: share/phone-tray-mirror/assets
-    override-build: |
-      craftctl default
-      mkdir -p "$CRAFT_PART_INSTALL/bin"
-      printf '#!/bin/sh\nexec /usr/bin/python3 "$SNAP/share/phone-tray-mirror/main.py" "$@"\n' > "$CRAFT_PART_INSTALL/bin/phone-tray-mirror"
-      chmod +x "$CRAFT_PART_INSTALL/bin/phone-tray-mirror"
+      assets/icon.svg: usr/share/icons/hicolor/scalable/apps/phone-tray-mirror.svg
+      packaging/flatpak/io.github.DolphinPS2.PhoneTrayMirror.desktop: usr/share/applications/phone-tray-mirror.desktop
     stage-packages:
-      - python3-pyqt6
-      - python3-qrcode
-      - python3-pil
-      - scrcpy
+      - python3
+      - python3-pip
+      - python3-venv
       - adb
+      - android-libbase
+      - android-libcutils
+      - android-liblog
+      - scrcpy
       - avahi-utils
       - xdotool
-      - x11-utils
       - wmctrl
+      - x11-utils
+      - xdg-user-dirs
+      - libgl1
+      - libegl1
+      - libpulse0
+      - libasound2t64
+      - libxkbcommon0
+      - libxkbcommon-x11-0
+      - libxcb-cursor0
+      - libxcb-icccm4
+      - libxcb-image0
+      - libxcb-keysyms1
+      - libxcb-randr0
+      - libxcb-render-util0
+      - libxcb-shape0
+      - libxcb-xfixes0
+      - libxcb-xinerama0
+      - libxcb-xkb1
+      - libfontconfig1
+      - libfreetype6
+      - libdbus-1-3
+    override-build: |
+      craftctl default
+      python3 -m pip install --no-cache-dir --target="$CRAFT_PART_INSTALL/lib/python3/dist-packages" PyQt6 qrcode pillow
+      mkdir -p "$CRAFT_PART_INSTALL/bin"
+      cat << 'RUNEOF' > "$CRAFT_PART_INSTALL/bin/phone-tray-mirror"
+      #!/bin/sh
+      export PYTHONPATH="$SNAP/lib/python3/dist-packages:$PYTHONPATH"
+      export QT_PLUGIN_PATH="$SNAP/lib/python3/dist-packages/PyQt6/Qt6/plugins"
+      export QT_QPA_PLATFORM_PLUGIN_PATH="$SNAP/lib/python3/dist-packages/PyQt6/Qt6/plugins/platforms"
+      export LD_LIBRARY_PATH="$SNAP/lib/python3/dist-packages/PyQt6/Qt6/lib:$SNAP/usr/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu/android:$SNAP/usr/lib:$LD_LIBRARY_PATH"
+      exec python3 "$SNAP/main.py" "$@"
+      RUNEOF
+      chmod +x "$CRAFT_PART_INSTALL/bin/phone-tray-mirror"
+      sed -i 's|^Icon=.*|Icon=${SNAP}/usr/share/icons/hicolor/scalable/apps/phone-tray-mirror.svg|' "$CRAFT_PART_INSTALL/usr/share/applications/phone-tray-mirror.desktop"
+      sed -i 's|^Exec=.*|Exec=phone-tray-mirror|' "$CRAFT_PART_INSTALL/usr/share/applications/phone-tray-mirror.desktop"
