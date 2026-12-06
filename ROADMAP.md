@@ -24,14 +24,16 @@
   - В обёртке `bin/phone-tray-mirror` прописать `PATH="$SNAP/opt/scrcpy:$PATH"`, `SCRCPY_SERVER_PATH="$SNAP/opt/scrcpy/scrcpy-server"`, `LD_LIBRARY_PATH` (включая `opt/scrcpy`, `android`, `pulseaudio`) и `cd "$SNAP"`.
 - [ ] **В `main.py` (`_bootstrap_modern_scrcpy()`):**
   - Добавить автопроверку версии системного `scrcpy` (по аналогии с `_bootstrap_modern_adb()`): если версия `< 2.0` и отсутствует `$SNAP/opt/scrcpy/scrcpy`, автоматически загружать свежий статический бинарник в `~/.local/share/phone-tray-mirror/scrcpy-bin`.
+- [x] **Добавление системных зависимостей Ubuntu (`python3-pyqt6`, `qrcode`, `pil`, `appindicator`) в `core/deps.py` и `install.sh` (ВЫПОЛНЕНО 05.12.2026).**
 - [ ] **Проверка разрешения Snap-интерфейсов в UI (`ui/wizard.py`):**
   - Если приложение запущено внутри Snap (`os.environ.get("SNAP")`) и `avahi-browse` или `adb` недоступны из-за неподключённых plugs, показывать понятную подсказку (`sudo snap connect phone-tray-mirror:avahi-observe` / `raw-usb`), а также подать заявку на auto-connect в Snapcraft Forum.
 
 ### Этап 2. Единое окно с ARGB-рамкой для работы и в Wayland (Ubuntu), и в X11 / KDE / Arch
-- [ ] **Встраивание окна `scrcpy` внутрь PyQt6 (`QWindow.fromWinId` + `QWidget.createWindowContainer`):**
+- [x] **Встраивание окна `scrcpy` внутрь PyQt6 (`QWindow.fromWinId` + `QWidget.createWindowContainer`):** (ОТМЕНЕНО 05.12.2026 — вызывает нестабильность в XWayland, выполнен откат)
+- [ ] **Добавить проверку Wayland в `main.py` (при запуске в Wayland выводить предупреждение о необходимости перелогина в Ubuntu on Xorg для отображения ARGB-рамки).**
   - Объединить `RgbBorderOverlay` и окно трансляции `scrcpy` в единый родительский виджет PyQt6 с отступом `border_size` по краям.
   - Передавать X11 ID созданного контейнера или захватывать дочернее окно `PhoneTrayMirror` внутрь контейнера.
-  - **Результат:** рамка и экран смартфона двигаются, масштабируются (`Zoom 1.35x`) и переворачиваются (портрет/альбом) как **одно целое окно** без зависимости от `wmctrl` и `xwininfo` — работает на **Ubuntu (GNOME Wayland)**, **KDE Plasma** и **Arch Linux**.
+  - **Результат:** (Отменено, так как ломает отображение в XWayland).
 
 ### Этап 3. Сборка, проверка и релиз `v3.1.2`
 - [ ] Собрать тестовый `.snap` (`gh workflow run snap.yml -f mode=build`) и проверить в виртуальной машине **Ubuntu 26.04** (`~/Рабочий стол/Ubuntu 26.04 VM.desktop`).
