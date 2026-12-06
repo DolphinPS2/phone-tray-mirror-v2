@@ -1,6 +1,6 @@
 name: phone-tray-mirror
 base: core24
-version: '3.1.18'
+version: '3.3.0'
 summary: Wireless Android screen mirror & floating widget for Linux desktops
 description: |
   Phone Tray Mirror is a lightweight Linux system tray utility that mirrors your
@@ -60,6 +60,7 @@ parts:
       - android-libcutils
       - android-liblog
       - avahi-utils
+      - ffmpeg
       - xdotool
       - wmctrl
       - x11-utils
@@ -87,16 +88,16 @@ parts:
       - libayatana-appindicator3-1
     override-build: |
       craftctl default
-      python3 -m pip install --no-cache-dir --target="$CRAFT_PART_INSTALL/lib/python3/dist-packages" PyQt6 qrcode pillow
+      python3 -m pip install --no-cache-dir --target="$CRAFT_PART_INSTALL/lib/python3/dist-packages" PyQt6 av zeroconf qrcode pillow
       mkdir -p "$CRAFT_PART_INSTALL/opt/scrcpy"
       python3 - << 'PYEOF'
       import urllib.request, tarfile, io, os
       base = "https://" + "github." + "com/Genymobile/scrcpy/releases"
       try:
           tag = urllib.request.urlopen(base + "/latest", timeout=15).geturl().rstrip("/").split("/")[-1]
-          if not tag.startswith("v"): tag = "v5.0.1"
+          if not tag.startswith("v"): tag = "v3.3.4"
       except Exception:
-          tag = "v5.0.1"
+          tag = "v3.3.4"
       url = f"{base}/download/{tag}/scrcpy-linux-x86_64-{tag}.tar.gz"
       print("Fetching scrcpy:", url)
       raw = urllib.request.urlopen(url, timeout=60).read()
