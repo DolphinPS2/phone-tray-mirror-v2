@@ -29,7 +29,8 @@
   - Если приложение запущено внутри Snap (`os.environ.get("SNAP")`) и `avahi-browse` или `adb` недоступны из-за неподключённых plugs, показывать понятную подсказку (`sudo snap connect phone-tray-mirror:avahi-observe` / `raw-usb`), а также подать заявку на auto-connect в Snapcraft Forum.
 
 ### Этап 2. Единое окно с ARGB-рамкой для работы и в Wayland (Ubuntu), и в X11 / KDE / Arch
-- [x] **Встраивание окна `scrcpy` внутрь PyQt6 (`QWindow.fromWinId` + `QWidget.createWindowContainer`):** (ВЫПОЛНЕНО 06.12.2026 — стабильно работает в Wayland! Фикс: ручной `setGeometry` для контейнера, чтобы окно не перекрывало рамку).
+- [x] **Встраивание окна `scrcpy` внутрь PyQt6 (`QWindow.fromWinId` + `QWidget.createWindowContainer`):** (ОТМЕНЕНО 06.12.2026 — X11 ID не работал в Snap).
+- [x] **Встраивание через `SDL_WINDOWID`:** (ВЫПОЛНЕНО 06.12.2026 в v3.1.10. `scrcpy` отрисовывает видео напрямую в PyQt окно, обходя песочницу Snap).
 - [x] **Добавить проверку Wayland в `main.py` (ВЫПОЛНЕНО 06.12.2026 — программа выводит QMessageBox с объяснением ограничений, если рамка не работает).**
   - Объединить `RgbBorderOverlay` и окно трансляции `scrcpy` в единый родительский виджет PyQt6 с отступом `border_size` по краям.
   - Передавать X11 ID созданного контейнера или захватывать дочернее окно `PhoneTrayMirror` внутрь контейнера.
