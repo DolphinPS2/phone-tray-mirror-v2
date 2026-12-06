@@ -14,4 +14,4 @@
   - Комбинация `adb shell svc power stayon 7`, сохранения/восстановления `screen_off_timeout` и флага `stay_awake=true` для `scrcpy-server`.
   - Автоматическое закрытие окна трансляции при блокировке экрана телефона (`mWakefulness=Asleep/Dozing`), если галочка «Не гасить экран» выключена.
 - **Полная совместимость с Ubuntu / Debian / Arch / Fedora / Snap**:
-  - Добавлен пакет `avahi-utils` и `ffmpeg` во все установщики (`install.sh`, `compat/install_universal.sh`, `core/deps.py`, `PKGBUILD`, `.deb`).
+  - Добавлены пакеты `avahi-utils` и `ffmpeg` во все установщики (`install.sh`, `compat/install_universal.sh`, `core/deps.py`, `PKGBUILD`, `.deb`).
