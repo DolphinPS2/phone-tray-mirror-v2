@@ -75,6 +75,7 @@ class PhoneTrayApp:
         self.zoom_mode = False
         self.enable_rgb = True
         self.stay_awake = False
+        self._saved_screen_timeout = None
         self.awake_tick = 0
         self.base_height = 640
 
@@ -318,12 +319,32 @@ class PhoneTrayApp:
         )
         self._shot_worker.start()
 
+    def _apply_stay_awake_state(self, enable: bool):
+        if not self.current_serial:
+            return
+        try:
+            if enable:
+                res = subprocess.run(
+                    ["adb", "-s", self.current_serial, "shell", "settings", "get", "system", "screen_off_timeout"],
+                    capture_output=True, text=True, timeout=2
+                )
+                val = res.stdout.strip()
+                if val.isdigit() and int(val) < 600000:
+                    self._saved_screen_timeout = val
+                subprocess.Popen(["adb", "-s", self.current_serial, "shell", "settings", "put", "system", "screen_off_timeout", "1800000"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                subprocess.Popen(["adb", "-s", self.current_serial, "shell", "input", "keyevent", "224"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            else:
+                restore_val = self._saved_screen_timeout or "30000"
+                subprocess.Popen(["adb", "-s", self.current_serial, "shell", "settings", "put", "system", "screen_off_timeout", str(restore_val)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                subprocess.Popen(["adb", "-s", self.current_serial, "shell", "svc", "power", "stayon", "false"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                self._saved_screen_timeout = None
+        except Exception:
+            pass
+
     def toggle_stay_awake(self):
         self.stay_awake = not self.stay_awake
         self._rebuild_menu()
-        if self.current_serial:
-            mode = "true" if self.stay_awake else "false"
-            subprocess.Popen(["adb", "-s", self.current_serial, "shell", "svc", "power", "stayon", mode], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self._apply_stay_awake_state(self.stay_awake)
         self._sync_overlay_visibility()
         QTimer.singleShot(150, self._sync_overlay_visibility)
 
@@ -498,15 +519,7 @@ class PhoneTrayApp:
 
         if self.window_visible and self.current_serial:
             if self.stay_awake:
-                self.awake_tick = (self.awake_tick + 1) % 12
-                if self.awake_tick == 0:
-                    try:
-                        subprocess.run(
-                            ["adb", "-s", self.current_serial, "shell", "input", "keyevent", "224", "259"],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2
-                        )
-                    except Exception:
-                        pass
+                pass
             else:
                 try:
                     res = subprocess.run(
@@ -521,8 +534,8 @@ class PhoneTrayApp:
                     pass
 
     def force_disconnect(self):
-        if self.current_serial and self.stay_awake:
-            subprocess.Popen(["adb", "-s", self.current_serial, "shell", "svc", "power", "stayon", "false"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if self.current_serial and (self.stay_awake or self._saved_screen_timeout):
+            self._apply_stay_awake_state(False)
         if self.scrcpy_proc and self.scrcpy_proc.poll() is None:
             self.scrcpy_proc.terminate()
             try:
