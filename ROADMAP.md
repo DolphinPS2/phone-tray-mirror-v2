@@ -29,7 +29,7 @@
   - Если приложение запущено внутри Snap (`os.environ.get("SNAP")`) и `avahi-browse` или `adb` недоступны из-за неподключённых plugs, показывать понятную подсказку (`sudo snap connect phone-tray-mirror:avahi-observe` / `raw-usb`), а также подать заявку на auto-connect в Snapcraft Forum.
 
 ### Этап 2. Единое окно с ARGB-рамкой для работы и в Wayland (Ubuntu), и в X11 / KDE / Arch
-- [x] **Встраивание окна `scrcpy` внутрь PyQt6 (`QWindow.fromWinId` + `QWidget.createWindowContainer`):** (ОТМЕНЕНО 05.12.2026 — вызывает нестабильность в XWayland, выполнен откат)
+- [x] **Встраивание окна `scrcpy` внутрь PyQt6 (`QWindow.fromWinId` + `QWidget.createWindowContainer`):** (ВЫПОЛНЕНО 06.12.2026 — стабильно работает в Wayland! Фикс: ручной `setGeometry` для контейнера, чтобы окно не перекрывало рамку).
 - [ ] **Добавить проверку Wayland в `main.py` (при запуске в Wayland выводить предупреждение о необходимости перелогина в Ubuntu on Xorg для отображения ARGB-рамки).**
   - Объединить `RgbBorderOverlay` и окно трансляции `scrcpy` в единый родительский виджет PyQt6 с отступом `border_size` по краям.
   - Передавать X11 ID созданного контейнера или захватывать дочернее окно `PhoneTrayMirror` внутрь контейнера.
