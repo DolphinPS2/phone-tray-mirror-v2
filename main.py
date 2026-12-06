@@ -25,7 +25,7 @@ from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 from core import deps, mdns_qr
 from core.i18n import t, get_lang_mode, set_lang_mode
 from core.screenshot import ScreenshotWorker
-from ui.rgb_border import RgbBorderOverlay
+from ui.mirror_window import MirrorWindow
 from ui.wizard import PairingWizard
 
 
@@ -78,11 +78,13 @@ class PhoneTrayApp:
         self.awake_tick = 0
         self.base_height = 640
 
-        self.rgb_overlay = RgbBorderOverlay()
+        self.mirror_window = MirrorWindow()
         self.wizard = None
 
         self.tray = QSystemTrayIcon()
         icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "icon.svg")
+        if not os.path.exists(icon_path) and os.environ.get("SNAP"):
+            icon_path = os.path.join(os.environ["SNAP"], "usr/share/icons/hicolor/scalable/apps/phone-tray-mirror.svg")
         icon = QIcon(icon_path) if os.path.exists(icon_path) else QIcon.fromTheme("smartphone")
         self.tray.setIcon(icon)
         self.tray.setToolTip("Phone Tray Mirror — Нажмите для подключения")
@@ -100,9 +102,6 @@ class PhoneTrayApp:
         self.monitor_timer.timeout.connect(self._monitor_tick)
         self.monitor_timer.start(2000)
 
-        self.border_timer = QTimer()
-        self.border_timer.timeout.connect(self._border_tick)
-        self.border_timer.start(50)
 
         _, missing, _ = deps.get_missing_packages()
         devs = mdns_qr.load_devices().get("devices", {})
@@ -152,7 +151,7 @@ class PhoneTrayApp:
             shot_act.triggered.connect(self.take_screenshot)
             self.menu.addAction(shot_act)
 
-        if self.scrcpy_proc and self.scrcpy_proc.poll() is None:
+        if self.mirror_window.scrcpy_proc and self.mirror_window.scrcpy_proc.poll() is None:
             disc_act = QAction(t("disconnect"), self.menu)
             disc_act.triggered.connect(self.force_disconnect)
             self.menu.addAction(disc_act)
@@ -256,17 +255,8 @@ class PhoneTrayApp:
         self._log_border("menu_open | menu raised, overlay kept visible")
 
     def _on_menu_close(self):
-        self._sync_overlay_visibility()
+        pass
         self._log_border("menu_close | overlay synced")
-
-    def _sync_overlay_visibility(self):
-        if self.window_visible and self.enable_rgb and self.frame_ready:
-            self.rgb_overlay.show()
-            self.rgb_overlay.raise_()
-            self._log_border(f"sync_show | geom={self.rgb_overlay.geometry().getRect()}")
-        else:
-            self.rgb_overlay.hide()
-            self._log_border("sync_hide")
 
     def _current_texture(self):
         try:
@@ -282,24 +272,14 @@ class PhoneTrayApp:
         self.zoom_mode = not self.zoom_mode
         self._rebuild_menu()
         tex = self._current_texture()
-        self._log_border(f"toggle_zoom | zoom_mode={self.zoom_mode} tex_from_log={tex} last_tex_before={self.last_tex}")
-        if tex:
-            self.last_tex = tex
+        if tex: self.last_tex = tex
         data = mdns_qr.load_devices()
         dev = data.get("devices", {}).get(data.get("active_id", ""))
-        if not dev and not self.last_tex:
-            self._log_border("toggle_zoom | abort: no dev, no last_tex")
-            return
+        if not dev and not self.last_tex: return
         pw, ph = self.last_tex if self.last_tex else (dev.get("pw", 1080), dev.get("ph", 1920))
         x, y, w, h = self._calc_geometry(pw, ph)
-        self.rgb_overlay.sync_geometry(x, y, w, h)
-        wid = self._find_window_id()
-        self._log_border(f"toggle_zoom | wid={wid} target=({x},{y},{w},{h})")
-        if wid and shutil.which("xdotool"):
-            subprocess.run(["xdotool", "windowsize", wid, str(w), str(h)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            subprocess.run(["xdotool", "windowmove", wid, str(x), str(y)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        self._sync_overlay_visibility()
-
+        if self.window_visible:
+            self.mirror_window.sync_geometry(x, y, w, h)
     def take_screenshot(self):
         active_id = mdns_qr.load_devices().get("active_id", "")
         if not active_id:
@@ -322,14 +302,9 @@ class PhoneTrayApp:
         if self.current_serial:
             mode = "true" if self.stay_awake else "false"
             subprocess.Popen(["adb", "-s", self.current_serial, "shell", "svc", "power", "stayon", mode], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        self._sync_overlay_visibility()
-        QTimer.singleShot(150, self._sync_overlay_visibility)
-
     def toggle_rgb(self):
         self.enable_rgb = not self.enable_rgb
         self._rebuild_menu()
-        self._sync_overlay_visibility()
-
     def toggle_mirror(self):
         now = time.monotonic()
         if now - self._last_toggle < 1.2:
@@ -341,7 +316,7 @@ class PhoneTrayApp:
             self.open_wizard()
             return
 
-        if self.scrcpy_proc and self.scrcpy_proc.poll() is None:
+        if self.mirror_window.scrcpy_proc and self.mirror_window.scrcpy_proc.poll() is None:
             self.force_disconnect()
             return
 
@@ -359,34 +334,10 @@ class PhoneTrayApp:
         subprocess.run(["adb", "-s", serial, "shell", "input", "keyevent", "224"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
         x, y, w, h = self._calc_geometry(dev.get("pw", 1080), dev.get("ph", 1920))
-        self.rgb_overlay.sync_geometry(x, y, w, h)
-
-        self.frame_ready = False
-        self.last_tex = None
+        
         self.window_visible = True
-        log_f = open(os.environ.get("XDG_RUNTIME_DIR", "/tmp") + "/phone-mirror-v2.log", "w")
-        args = [
-            "stdbuf", "-oL", "scrcpy",
-            "-s", serial,
-            "--window-title=PhoneTrayMirror",
-            "--window-borderless",
-            "--always-on-top",
-            "--no-clipboard-autosync",
-            "--no-audio",
-            *( ["--stay-awake"] if self.stay_awake else [] ),
-            "--max-size=1600",
-            "--max-fps=30",
-            f"--window-x={x}",
-            f"--window-y={y}",
-            f"--window-width={w}",
-            f"--window-height={h}",
-            f"--window-width={w}",
-            f"--window-height={h}",
-        ]
-        env = os.environ.copy()
-        env["SDL_VIDEODRIVER"] = "x11"; env["SDL_VIDEO_DRIVER"] = "x11"
-        self.scrcpy_proc = subprocess.Popen(args, stdout=log_f, stderr=subprocess.STDOUT, env=env)
-        QTimer.singleShot(800, lambda: subprocess.run(["adb", "-s", serial, "shell", "input", "keyevent", "224"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        self.frame_ready = True
+        self.mirror_window.start_mirror(serial, x, y, w, h, self.stay_awake)
         self._rebuild_menu()
 
     def _scrcpy_geometry(self):
@@ -412,55 +363,15 @@ class PhoneTrayApp:
         except Exception:
             return None
 
-    def _sync_border_to_scrcpy(self):
-        geom = self._scrcpy_geometry()
-        if not geom:
-            if not self.frame_ready:
-                return
-            pw, ph = self.last_tex if self.last_tex else (1080, 1920)
-            geom = self._calc_geometry(pw, ph)
-        x, y, w, h = geom
-
-        screen = self.app.primaryScreen().availableGeometry()
-        dx = screen.x() + screen.width() - w - 12
-        dy = screen.y() + screen.height() - h - 10
-
-        # Если окно не в углу, двигаем его АТОМАРНО через wmctrl
-        if (x, y) != (dx, dy):
-            wid = self._find_window_id()
-            if wid and shutil.which("wmctrl"):
-                try:
-                    wid_hex = "0x{:08x}".format(int(wid))
-                    subprocess.run(
-                        ["wmctrl", "-i", "-r", wid_hex, "-e", f"0,{dx},{dy},{w},{h}"],
-                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1
-                    )
-                except Exception:
-                    pass
-            x, y = dx, dy
-
-        target = (x - self.rgb_overlay.border_size,
-                  y - self.rgb_overlay.border_size,
-                  w + self.rgb_overlay.border_size * 2,
-                  h + self.rgb_overlay.border_size * 2)
-        if self.rgb_overlay.geometry().getRect() != target:
-            self.rgb_overlay.setGeometry(*target)
-
-
-    def _border_tick(self):
-        if self.window_visible and self.frame_ready:
-            self._sync_border_to_scrcpy()
-
-
     def _monitor_tick(self):
-        if not self.scrcpy_proc:
+        if not self.mirror_window.scrcpy_proc:
             return
-        if self.scrcpy_proc.poll() is not None:
+        if self.mirror_window.scrcpy_proc.poll() is not None:
             self.scrcpy_proc = None
             self.window_visible = False
             self.frame_ready = False
             self.last_tex = None
-            self.rgb_overlay.hide()
+            self.mirror_window.hide()
             self._rebuild_menu()
             return
 
@@ -476,7 +387,7 @@ class PhoneTrayApp:
                     self.last_tex = (tw, th)
                     if orientation_changed and self.window_visible:
                         x, y, w, h = self._calc_geometry(tw, th)
-                        self.rgb_overlay.sync_geometry(x, y, w, h)
+                        self.mirror_window.sync_geometry(x, y, w, h)
                         wid = self._find_window_id()
                         if wid and shutil.which("xdotool"):
                             subprocess.run(["xdotool", "windowsize", wid, str(w), str(h)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -484,15 +395,13 @@ class PhoneTrayApp:
                 if not self.frame_ready:
                     self.frame_ready = True
                     x, y, w, h = self._calc_geometry(tw, th)
-                    self.rgb_overlay.sync_geometry(x, y, w, h)
+                    self.mirror_window.sync_geometry(x, y, w, h)
                     wid = self._find_window_id()
                     if wid and shutil.which("xdotool"):
                         subprocess.run(["xdotool", "windowsize", wid, str(w), str(h)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                         subprocess.run(["xdotool", "windowmove", wid, str(x), str(y)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     self._log_border(f"first_frame | tex={tw}x{th} -> {w}x{h}")
-                    self._apply_scrcpy_wm_state()
-                    self._sync_border_to_scrcpy()
-                    self._sync_overlay_visibility()
+                    pass
 
         if self.window_visible and self.current_serial:
             if self.stay_awake:
@@ -521,21 +430,10 @@ class PhoneTrayApp:
     def force_disconnect(self):
         if self.current_serial and self.stay_awake:
             subprocess.Popen(["adb", "-s", self.current_serial, "shell", "svc", "power", "stayon", "false"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        if self.scrcpy_proc and self.scrcpy_proc.poll() is None:
-            self.scrcpy_proc.terminate()
-            try:
-                self.scrcpy_proc.wait(timeout=2)
-            except Exception:
-                self.scrcpy_proc.kill()
-                try:
-                    self.scrcpy_proc.wait(timeout=1)
-                except Exception:
-                    pass
-        self.scrcpy_proc = None
+        self.mirror_window.stop_mirror()
         self._last_toggle = 0.0
         self.frame_ready = False
         self.last_tex = None
-        self.rgb_overlay.hide()
         self._rebuild_menu()
 
     def _quit(self):
