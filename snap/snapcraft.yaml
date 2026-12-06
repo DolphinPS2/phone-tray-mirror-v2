@@ -1,6 +1,6 @@
 name: phone-tray-mirror
 base: core24
-version: '3.3.1'
+version: '3.3.2'
 summary: Wireless Android screen mirror & floating widget for Linux desktops
 description: |
   Phone Tray Mirror is a lightweight Linux system tray utility that mirrors your

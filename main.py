@@ -243,8 +243,22 @@ class PhoneTrayApp:
         with open("/tmp/rgb-border-debug.log", "a") as lf:
             lf.write(f"{time.strftime('%H:%M:%S')} | {msg}\n")
 
+    def _set_mirror_on_top(self, on_top: bool):
+        if not self.window_visible or not self.mirror_widget.isVisible():
+            return
+        self.mirror_widget.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, on_top)
+        self.mirror_widget.setWindowFlag(Qt.WindowType.X11BypassWindowManagerHint, on_top)
+        if self.last_tex:
+            x, y, w, h = self._calc_geometry(*self.last_tex)
+            self.mirror_widget.set_content_geometry(x, y, w, h)
+        self.mirror_widget.show()
+        if on_top:
+            self.mirror_widget.raise_()
+        else:
+            self.mirror_widget.lower()
+
     def _on_menu_open(self):
-        # Рамку не скрываем — она остаётся всегда. Меню пытаемся поднять сверху.
+        self._set_mirror_on_top(False)
         QTimer.singleShot(0, self._raise_menu)
 
     def _raise_menu(self):
@@ -253,11 +267,9 @@ class PhoneTrayApp:
             self.menu.activateWindow()
         except Exception:
             pass
-        self._log_border("menu_open | menu raised, overlay kept visible")
 
     def _on_menu_close(self):
-        self._sync_overlay_visibility()
-        self._log_border("menu_close | overlay synced")
+        self._set_mirror_on_top(True)
 
     def _sync_overlay_visibility(self):
         self.mirror_widget.set_rgb_enabled(self.enable_rgb)
