@@ -25,7 +25,7 @@ from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 from core import deps, mdns_qr
 from core.i18n import t, get_lang_mode, set_lang_mode
 from core.screenshot import ScreenshotWorker
-from ui.rgb_border import RgbBorderOverlay
+from ui.mirror_window import MirrorWindow
 from ui.wizard import PairingWizard
 
 
@@ -78,11 +78,14 @@ class PhoneTrayApp:
         self.awake_tick = 0
         self.base_height = 640
 
-        self.rgb_overlay = RgbBorderOverlay()
+        self.mirror_window = MirrorWindow()
         self.wizard = None
 
         self.tray = QSystemTrayIcon()
-        icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "icon.svg")
+        if os.environ.get("SNAP"):
+            icon_path = os.path.join(os.environ["SNAP"], "usr/share/icons/hicolor/scalable/apps/phone-tray-mirror.svg")
+        else:
+            icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "icon.svg")
         icon = QIcon(icon_path) if os.path.exists(icon_path) else QIcon.fromTheme("smartphone")
         self.tray.setIcon(icon)
         self.tray.setToolTip("Phone Tray Mirror — Нажмите для подключения")
@@ -152,7 +155,7 @@ class PhoneTrayApp:
             shot_act.triggered.connect(self.take_screenshot)
             self.menu.addAction(shot_act)
 
-        if self.scrcpy_proc and self.scrcpy_proc.poll() is None:
+        if self.mirror_window.scrcpy_proc and self.mirror_window.scrcpy_proc.poll() is None:
             disc_act = QAction(t("disconnect"), self.menu)
             disc_act.triggered.connect(self.force_disconnect)
             self.menu.addAction(disc_act)
@@ -256,7 +259,7 @@ class PhoneTrayApp:
         self._log_border("menu_open | menu raised, overlay kept visible")
 
     def _on_menu_close(self):
-        self._sync_overlay_visibility()
+        pass
         self._log_border("menu_close | overlay synced")
 
     def _sync_overlay_visibility(self):
@@ -298,7 +301,7 @@ class PhoneTrayApp:
         if wid and shutil.which("xdotool"):
             subprocess.run(["xdotool", "windowsize", wid, str(w), str(h)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             subprocess.run(["xdotool", "windowmove", wid, str(x), str(y)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        self._sync_overlay_visibility()
+        pass
 
     def take_screenshot(self):
         active_id = mdns_qr.load_devices().get("active_id", "")
@@ -322,13 +325,13 @@ class PhoneTrayApp:
         if self.current_serial:
             mode = "true" if self.stay_awake else "false"
             subprocess.Popen(["adb", "-s", self.current_serial, "shell", "svc", "power", "stayon", mode], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        self._sync_overlay_visibility()
+        pass
         QTimer.singleShot(150, self._sync_overlay_visibility)
 
     def toggle_rgb(self):
         self.enable_rgb = not self.enable_rgb
         self._rebuild_menu()
-        self._sync_overlay_visibility()
+        pass
 
     def toggle_mirror(self):
         now = time.monotonic()
@@ -341,7 +344,7 @@ class PhoneTrayApp:
             self.open_wizard()
             return
 
-        if self.scrcpy_proc and self.scrcpy_proc.poll() is None:
+        if self.mirror_window.scrcpy_proc and self.mirror_window.scrcpy_proc.poll() is None:
             self.force_disconnect()
             return
 
@@ -359,34 +362,10 @@ class PhoneTrayApp:
         subprocess.run(["adb", "-s", serial, "shell", "input", "keyevent", "224"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
         x, y, w, h = self._calc_geometry(dev.get("pw", 1080), dev.get("ph", 1920))
-        self.rgb_overlay.sync_geometry(x, y, w, h)
-
-        self.frame_ready = False
-        self.last_tex = None
+        
         self.window_visible = True
-        log_f = open(os.environ.get("XDG_RUNTIME_DIR", "/tmp") + "/phone-mirror-v2.log", "w")
-        args = [
-            "stdbuf", "-oL", "scrcpy",
-            "-s", serial,
-            "--window-title=PhoneTrayMirror",
-            "--window-borderless",
-            "--always-on-top",
-            "--no-clipboard-autosync",
-            "--no-audio",
-            *( ["--stay-awake"] if self.stay_awake else [] ),
-            "--max-size=1600",
-            "--max-fps=30",
-            f"--window-x={x}",
-            f"--window-y={y}",
-            f"--window-width={w}",
-            f"--window-height={h}",
-            f"--window-width={w}",
-            f"--window-height={h}",
-        ]
-        env = os.environ.copy()
-        env["SDL_VIDEODRIVER"] = "x11"; env["SDL_VIDEO_DRIVER"] = "x11"
-        self.scrcpy_proc = subprocess.Popen(args, stdout=log_f, stderr=subprocess.STDOUT, env=env)
-        QTimer.singleShot(800, lambda: subprocess.run(["adb", "-s", serial, "shell", "input", "keyevent", "224"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        self.frame_ready = True
+        self.mirror_window.start_mirror(serial, x, y, w, h, self.stay_awake)
         self._rebuild_menu()
 
     def _scrcpy_geometry(self):
@@ -453,9 +432,9 @@ class PhoneTrayApp:
 
 
     def _monitor_tick(self):
-        if not self.scrcpy_proc:
+        if not self.mirror_window.scrcpy_proc:
             return
-        if self.scrcpy_proc.poll() is not None:
+        if self.mirror_window.scrcpy_proc.poll() is not None:
             self.scrcpy_proc = None
             self.window_visible = False
             self.frame_ready = False
@@ -492,7 +471,7 @@ class PhoneTrayApp:
                     self._log_border(f"first_frame | tex={tw}x{th} -> {w}x{h}")
                     self._apply_scrcpy_wm_state()
                     self._sync_border_to_scrcpy()
-                    self._sync_overlay_visibility()
+                    pass
 
         if self.window_visible and self.current_serial:
             if self.stay_awake:
@@ -521,21 +500,10 @@ class PhoneTrayApp:
     def force_disconnect(self):
         if self.current_serial and self.stay_awake:
             subprocess.Popen(["adb", "-s", self.current_serial, "shell", "svc", "power", "stayon", "false"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        if self.scrcpy_proc and self.scrcpy_proc.poll() is None:
-            self.scrcpy_proc.terminate()
-            try:
-                self.scrcpy_proc.wait(timeout=2)
-            except Exception:
-                self.scrcpy_proc.kill()
-                try:
-                    self.scrcpy_proc.wait(timeout=1)
-                except Exception:
-                    pass
-        self.scrcpy_proc = None
+        self.mirror_window.stop_mirror()
         self._last_toggle = 0.0
         self.frame_ready = False
         self.last_tex = None
-        self.rgb_overlay.hide()
         self._rebuild_menu()
 
     def _quit(self):
