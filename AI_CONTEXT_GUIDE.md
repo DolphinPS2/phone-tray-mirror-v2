@@ -1,40 +1,37 @@
 # 🤖 AI INTERACTION GUIDE: Phone Tray Mirror Project
 
-Привет, ИИ! Если ты читаешь это, значит ты подключился к проекту Phone Tray Mirror (v3.1.6+). Пользователь устал от галлюцинаций Google Gemini и хочет четкой, прозрачной работы. Следуй этим правилам строго.
+Привет, ИИ! Если ты читаешь это, значит ты подключился к проекту **Phone Tray Mirror (v3.1.17+)**. Следуй этим правилам строго.
 
 ## 1. Правила общения (STRICT RULES)
 *   **Только ОДНА команда в терминал за раз.** Не давай списки из 3-4 команд. Пользователь копирует только одну строку за раз.
-*   **Никакого бизнес-кода в `main.py`.** Только архитектура модулей (`core/`, `ui/`).
-*   **Проверяй импорты перед пушем.** Если создаешь новый файл (например, `ui/mirror_window.py`), 100% убедись, что он импортирован в `main.py`, иначе приложение упадет с `AttributeError`.
-*   **Никакого "AI Slop"** (как было с Flathub). Код должен быть рабочим, а не сгенерированной кашей.
+*   **Проверяй импорты и `git diff` перед пушем.**
+*   **Никакого "AI Slop" и не проверенных экспериментов в `main`.** Любое изменение сначала тестируется локально и в Ubuntu VM, и только потом пушится.
 
 ## 2. Обязательные файлы для скармливания ИИ (Starter Pack)
-Чтобы ИИ понял контекст с нуля, пользователь должен скинуть следующие файлы:
-1.  `main.py` (ядро, управление процессами и трей)
-2.  `ui/mirror_window.py` (НОВОЕ! Встраивание scrcpy в PyQt для Wayland)
-3.  `core/bootstrap.py` (скачивание свежих adb и scrcpy)
-4.  `core/deps.py` (кросс-дистро установщик зависимостей)
-5.  `snap/snapcraft.yaml` (упаковка в Snap Store)
-6.  `AI_CONTEXT_GUIDE.md` (этот файл)
-7.  `ptm_context_handoff.txt` (последнее состояние дел)
+Чтобы ИИ понял контекст с нуля, пользователь предоставляет:
+1.  `main.py` (ядро, системный трей, управление `scrcpy` и Caffeine `Stay Awake`)
+2.  `ui/rgb_border.py` (анимированная ARGB-рамка `RgbBorderOverlay`)
+3.  `ui/wizard.py` (мастер подключения и проверки зависимостей)
+4.  `core/bootstrap.py` и `core/deps.py` (автозагрузка свежих `adb`/`scrcpy` и системные пакеты)
+5.  `snap/snapcraft.yaml` (упаковка в Snap Store с `confinement: strict`)
+6.  `AI_CONTEXT_GUIDE.md`, `DEVLOG.md`, `ROADMAP.md` (актуальная документация и журналы)
 
-## 3. Текущая архитектура (Важно!)
-*   **Проблема Wayland:** Ubuntu (GNOME) запрещает двигать чужие окна и рисовать поверх них.
-*   **Решение (v3.1.6):** Мы используем `QWindow.fromWinId` и `QWidget.createWindowContainer` в `ui/mirror_window.py`, чтобы **встроить** окно `scrcpy` внутрь нашей PyQt-рамки. Теперь это единое окно.
-*   **Анимация рамки:** Рисуется в `paintEvent` класса `MirrorWindow`. Важно, чтобы `container_widget.setGeometry(b, b, w-2*b, h-2*b)` сдвигал окно телефона внутрь, оставляя место для рамки.
-*   **Очистка `main.py`:** Мы удалили все старые методы, связанные с `rgb_overlay`. Теперь единственное окно — это `self.mirror_window`.
+## 3. Текущая рабочая архитектура (v3.1.17+)
+*   **Окно трансляции и рамка:** Раздельная архитектура — безрамочное окно `scrcpy` (`--window-borderless --always-on-top`) + отдельный оверлей `RgbBorderOverlay` (`ui/rgb_border.py`), синхронизируемый через `xdotool`/`wmctrl` в X11 и KDE Plasma. (Попытки встраивания через `QWindow.fromWinId` и `SDL_WINDOWID` признаны нерабочими и удалены).
+*   **Snap Store:** Обязательно `confinement: strict` (переход на `classic` блокирует автоматическую публикацию в `latest/stable` ручной модерацией Canonical).
+*   **Не выключать экран (Caffeine Stay Awake):** Реализовано через динамическое сохранение и восстановление системного таймаута Android (`settings get/put system screen_off_timeout`), что надёжно работает по Wi-Fi на любых AOSP-прошивках без мигания дисплея.
+*   **Ограничение GNOME Wayland:** В сессиях GNOME Wayland композитор Mutter изолирует окна XWayland и запрещает `xdotool` читать/перемещать их глобальные координаты.
 
 ## 4. Как тестировать (Workflow)
-Пользователь работает на EndeavourOS (хост) + Ubuntu 26.04 (виртуалка QEMU).
-1.  На хосте ИИ дает команду запаковать архив: `tar -czf ptm-v3-dev.tar.gz phone-tray-mirror-v3-dev/`
-2.  На хосте ИИ дает команду запустить сервер: `cd .../SeaGate && python3 -m http.server 8098`
-3.  В виртуалке пользователь скачивает и запускает:
-    `pkill -f main.py; cd /tmp && rm -rf * && python3 -c 'import urllib.request; urllib.request.urlretrieve("http://10.0.2.2:8098/ptm-v3-dev.tar.gz", "ptm.tar.gz")' && tar -xzf ptm.tar.gz && cd phone-tray-mirror-v3-dev && python3 main.py`
+Пользователь работает на EndeavourOS (хост) + Ubuntu VM (QEMU).
+1.  На хосте упаковать архив без мусора:
+    `tar --exclude='*.snap' --exclude='.git' -czf /run/media/dolphin/SeaGate/ptm-v3-dev.tar.gz -C /run/media/dolphin/SeaGate phone-tray-mirror-v3-dev`
+2.  На хосте поднять HTTP-сервер:
+    `python3 -m http.server 8099 --directory /run/media/dolphin/SeaGate`
+3.  В виртуалке скачать и запустить:
+    `pkill -f phone-tray-mirror 2>/dev/null || true; pkill -f main.py 2>/dev/null || true; cd /tmp && rm -rf phone-tray-mirror-v3-dev ptm.tar.gz && python3 -c 'import urllib.request; urllib.request.urlretrieve("http://" + "10.0.2." + "2:8099/ptm-v3-dev.tar.gz", "ptm.tar.gz")' && tar -xzf ptm.tar.gz && cd phone-tray-mirror-v3-dev && python3 main.py`
 
 ## 5. Как выпускать релиз
-1.  Убедиться, что код работает локально.
-2.  `git commit --amend --no-edit` (если правим только что сделанный коммит).
-3.  `git tag -f v3.1.x` и `git push origin main --tags -f`.
-4.  Сборка Snap: `gh workflow run snap.yml -f mode=publish`.
-
-Удачи, ИИ. Не подведи пользователя.
+1.  Убедиться, что код протестирован в Ubuntu VM, и обновить версию в `snap/snapcraft.yaml`.
+2.  Закоммитить изменения, создать тег `v3.1.x` и выполнить `git push origin main --tags`.
+3.  Запустить публикацию в Snap Store: `gh workflow run snap.yml -R DolphinPS2/phone-tray-mirror-v2 -f mode=publish`.
