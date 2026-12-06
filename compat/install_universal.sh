@@ -20,13 +20,13 @@ echo "🔍 Проверка дистрибутива и установка си�
 install_system_deps() {
     local cmd=""
     if command -v pacman >/dev/null 2>&1; then
-        cmd="pacman -Sy --noconfirm --needed python python-pyqt6 python-qrcode python-pillow scrcpy android-tools avahi xdotool wmctrl xorg-xprop xorg-xwininfo && systemctl enable --now avahi-daemon"
+        cmd="pacman -Sy --noconfirm --needed python python-pyqt6 python-qrcode python-pillow scrcpy android-tools avahi ffmpeg && systemctl enable --now avahi-daemon"
     elif command -v apt-get >/dev/null 2>&1; then
-        cmd="apt-get update; for p in python3 python3-pyqt6 python3-qrcode python3-pil scrcpy adb avahi-utils avahi-daemon xdotool wmctrl x11-utils libxcb-cursor0 libgl1 curl tar xz-utils; do apt-get install -y \$p || true; done; systemctl enable --now avahi-daemon || true"
+        cmd="apt-get update; for p in python3 python3-pyqt6 python3-qrcode python3-pil scrcpy adb avahi-utils avahi-daemon ffmpeg libxcb-cursor0 libgl1 curl tar xz-utils; do apt-get install -y \$p || true; done; systemctl enable --now avahi-daemon || true"
     elif command -v dnf >/dev/null 2>&1; then
-        cmd="dnf install -y python3 python3-pyqt6 python3-qrcode python3-pillow scrcpy android-tools avahi avahi-tools xdotool wmctrl xprop xwininfo && systemctl enable --now avahi-daemon"
+        cmd="dnf install -y python3 python3-pyqt6 python3-qrcode python3-pillow scrcpy android-tools avahi avahi-tools ffmpeg && systemctl enable --now avahi-daemon"
     elif command -v zypper >/dev/null 2>&1; then
-        cmd="zypper install -y python3 python3-qt6 python3-qrcode python3-Pillow scrcpy android-tools avahi avahi-utils xdotool wmctrl xprop xwininfo && systemctl enable --now avahi-daemon"
+        cmd="zypper install -y python3 python3-qt6 python3-qrcode python3-Pillow scrcpy android-tools avahi avahi-utils ffmpeg && systemctl enable --now avahi-daemon"
     else
         return 0
     fi
@@ -78,7 +78,7 @@ fi
 if ! command -v scrcpy >/dev/null 2>&1 || ! command -v adb >/dev/null 2>&1; then
     if [ ! -x "$INSTALL_DIR/scrcpy-bin/scrcpy" ]; then
         echo "📱 Скачиваю портативный scrcpy + adb..."
-        SCRCPY_VER="v3.1"
+        SCRCPY_VER="v3.3.4"
         SC_PATH="Genymobile/scrcpy/releases/download/${SCRCPY_VER}/scrcpy-linux-x86_64-${SCRCPY_VER}.tar.gz"
         fetch_url "https://${GH}/${SC_PATH}" /tmp/scrcpy.tar.gz
         mkdir -p "$INSTALL_DIR/scrcpy-bin"

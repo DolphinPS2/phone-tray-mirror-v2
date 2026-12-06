@@ -1,12 +1,12 @@
 # Maintainer: DolphinPS2 <dolphinps2@github.com>
 pkgname=phone-tray-mirror
-pkgver=3.1.18
+pkgver=3.3.1
 pkgrel=1
 pkgdesc="Wireless Android screen mirror & floating widget for Linux desktops with animated ARGB border"
 arch=('any')
 url="https://github.com/DolphinPS2/phone-tray-mirror-v2"
 license=('MIT')
-depends=('python' 'python-pyqt6' 'libglvnd' 'python-qrcode' 'python-pillow' 'scrcpy' 'android-tools' 'avahi' 'xdotool' 'xorg-xwininfo' 'xorg-xprop' 'wmctrl')
+depends=('python' 'python-pyqt6' 'libglvnd' 'python-qrcode' 'python-pillow' 'ffmpeg' 'scrcpy' 'android-tools' 'avahi')
 source=("${pkgname}-${pkgver}.tar.gz::https://github.com/DolphinPS2/phone-tray-mirror-v2/archive/refs/tags/v${pkgver}.tar.gz")
 sha256sums=('SKIP')
 
