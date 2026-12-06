@@ -1,25 +1,17 @@
-# Бортовой журнал разработки — Phone Tray Mirror (v3.1.18 -> v3.2.0)
+# Бортовой журнал разработки — Phone Tray Mirror (v3.3.1)
 
-## Архитектурный переход (v3.1 -> v3.2)
-- **Было (v3.1.18)**: два отдельных окна (`scrcpy` + прозрачный `RgbBorderOverlay`), синхронизируемых через X11-утилиты `xdotool`/`wmctrl`/`xwininfo`. На X11 (KDE Plasma) работает идеально, но в GNOME Wayland и Snap strict confinement блокируется композитором.
-- **Стало (v3.2-dev)**: единое нативное окно PyQt6 (`ui/mirror_widget.py`) + прямой сокет-клиент `scrcpy-server 5.0.1` (`core/video_pipe.py`) + in-process декодер H.264 через `ctypes` (`core/h264_decoder.py` -> `libavcodec.so.63` + `libswscale.so.10`).
-
-## Решённые технические задачи
-1. **Протокол `scrcpy-server 5.0.1` по `adb reverse`**:
-   - Приём двух сокетов (`v_sock` и `c_sock`), чтение 64B имени устройства + 16B заголовка кодека (`>IIII`).
-   - Атомарная подача H.264 пакетов в `H264Decoder` без `ffmpeg`-трубы и зелёных полос.
-2. **Сенсорное управление (`c_sock`)**:
-   - Исправлена упаковка `TYPE_INJECT_TOUCH_EVENT` (`>BBqiiHHHII`, 32 байта, signed `pointer_id = -1`). Тапы, свайпы, колесо мыши и кнопка «Назад» (ПКМ) работают напрямую.
-3. **Поворот экрана (портрет <-> альбом)**:
-   - При получении `CONFIG` (`pts_flags & (1 << 63)`) вызывается `restart_requested` -> штатный `force_disconnect()` + `toggle_mirror()` через 500 мс с зачисткой старого процесса `scrcpy-server.jar` на устройстве.
-4. **Кнопка «Не гасить экран (Stay Awake)» и автоотключение**:
-   - При включении «Не гасить экран» отправляется `adb shell svc power stayon 7` (AC+USB+Wireless WakeLock) + `screen_off_timeout 1800000` + `stay_awake=true` при старте `scrcpy.Server`.
-   - При отключении или закрытии трансляции возвращается `svc power stayon false` и исходный `screen_off_timeout`.
-   - При выключенной галочке «Не гасить экран» `_monitor_tick` отслеживает `mWakefulness=Asleep`, `mWakefulness=Dozing` и `mHoldingDisplaySuspendBlocker=false` и автоматически закрывает окно трансляции.
-5. **Подготовка к GNOME Wayland / Ubuntu VM**:
-   - `QT_QPA_PLATFORM` автоматически выбирает `wayland;xcb` в Wayland-сессии и `xcb` в X11.
-
-## Следующий этап
-- Тестирование на основном ПК (проверка кнопки «Не гасить экран» и автоотключения при блокировке телефона).
-- Тестирование в Ubuntu VM (GNOME Wayland + Snap).
-- Финальная сборка пакетов релиза `v3.2.0` и публикация на GitHub.
+## Актуальная архитектура (v3.3.1 — Стабильный кросс-дистрибутивный релиз)
+- **Единое нативное окно (`ui/mirror_widget.py`)**: прозрачный безрамочный виджет PyQt6 (`WA_TranslucentBackground`) с анимированным коническим градиентом по периметру и скруглёнными углами. Полностью устраняет рассинхрон окон и не требует внешних X11-утилит (`xdotool`, `wmctrl`, `xwininfo`).
+- **Прямой сокет-клиент `scrcpy-server` (`core/video_pipe.py`)**:
+  - Динамическое определение версии установленного `scrcpy` (`scrcpy --version`) и автоматическое распознавание 12-байтного (Ubuntu / upstream `scrcpy 3.3.4`) и 16-байтного (Arch / CachyOS) заголовка кодека.
+  - Передача первичного SPS/PPS `CONFIG`-пакета в декодер и плавный перезапуск потока при повороте экрана (`keep_window=True` без мигания и сброса позиции).
+- **In-Process декодер H.264 (`core/h264_decoder.py`)**:
+  - Декодирование через `ctypes` (`libavcodec` + `libswscale`) без внешней трубы `ffmpeg` и без артефактов зелёной полосы на первом IDR-кадре.
+  - Прямой поиск библиотек `libavcodec.so*` / `libswscale.so*` в `$SNAP/usr/lib/*` и `/usr/lib/*` для работы внутри строго изолированной песочницы Snap (`confinement: strict`).
+- **Точное позиционирование в правом нижнем углу на Wayland / XWayland (`main.py`)**:
+  - Принудительный выбор `QT_QPA_PLATFORM=xcb` + `Qt.WindowType.X11BypassWindowManagerHint`, благодаря чему окно сразу открывается в правом нижнем углу над треем и ровно перестраивается при повороте телефона как в KDE Plasma Wayland, так и в Ubuntu GNOME Wayland.
+- **Режим «Не гасить экран (Stay Awake)» и автоотключение**:
+  - Комбинация `adb shell svc power stayon 7`, сохранения/восстановления `screen_off_timeout` и флага `stay_awake=true` для `scrcpy-server`.
+  - Автоматическое закрытие окна трансляции при блокировке экрана телефона (`mWakefulness=Asleep/Dozing`), если галочка «Не гасить экран» выключена.
+- **Полная совместимость с Ubuntu / Debian / Arch / Fedora / Snap**:
+  - Добавлен пакет `avahi-utils` и `ffmpeg` во все установщики (`install.sh`, `compat/install_universal.sh`, `core/deps.py`, `PKGBUILD`, `.deb`).

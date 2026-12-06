@@ -1,3 +1,7 @@
+# Phone Tray Mirror v3.3.1
+
+**Wireless & USB Android screen mirror and floating widget for Linux desktops** (KDE Plasma, GNOME, X11 & Wayland) with an animated ARGB border, in-process H.264 decoding (`libavcodec`), zero-config QR pairing, and native **Stay Awake** support.
+
 
 ## Screenshots / Скриншоты
 
