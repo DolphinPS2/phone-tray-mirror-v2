@@ -1,6 +1,6 @@
 name: phone-tray-mirror
 base: core24
-version: '3.1.12'
+version: '3.1.13'
 summary: Wireless Android screen mirror & floating widget for Linux desktops
 description: |
   Phone Tray Mirror is a lightweight Linux system tray utility that mirrors your
@@ -117,7 +117,7 @@ parts:
       export LD_LIBRARY_PATH="$SNAP/opt/scrcpy:$SNAP/lib/python3/dist-packages/PyQt6/Qt6/lib:$SNAP/usr/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu/android:$SNAP/usr/lib/x86_64-linux-gnu/pulseaudio:$SNAP/usr/lib:$LD_LIBRARY_PATH"
       export SCRCPY_SERVER_PATH="$SNAP/opt/scrcpy/scrcpy-server"
       cd "$SNAP" || exit 1
-      exec "$SNAP/usr/bin/python3" "$SNAP/main.py" "$@"
+      exec /snap/core24/current/usr/bin/python3 "$SNAP/main.py" "$@"
       RUNEOF
       chmod +x "$CRAFT_PART_INSTALL/bin/phone-tray-mirror"
       cat << 'DESKEOF' > "$CRAFT_PART_INSTALL/usr/share/applications/phone-tray-mirror.desktop"
