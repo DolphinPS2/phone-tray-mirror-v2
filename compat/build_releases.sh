@@ -61,7 +61,7 @@ export SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-x11}"
 PY_EXEC="python3"
 [ -x "$USER_DIR/venv/bin/python" ] && PY_EXEC="$USER_DIR/venv/bin/python"
 if ! "$PY_EXEC" -c "import PyQt6, qrcode, PIL" >/dev/null 2>&1 || ! command -v adb >/dev/null 2>&1 || ! command -v scrcpy >/dev/null 2>&1; then
-    exec /usr/share/phone-tray-mirror/compat/install_universal.sh
+    exec bash /usr/share/phone-tray-mirror/compat/install_universal.sh
 fi
 exec "$PY_EXEC" /usr/share/phone-tray-mirror/main.py "$@"
 BIN
