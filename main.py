@@ -83,6 +83,8 @@ class PhoneTrayApp:
 
         self.tray = QSystemTrayIcon()
         icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "icon.svg")
+        if not os.path.exists(icon_path) and os.environ.get("SNAP"):
+            icon_path = os.path.join(os.environ["SNAP"], "usr/share/icons/hicolor/scalable/apps/phone-tray-mirror.svg")
         icon = QIcon(icon_path) if os.path.exists(icon_path) else QIcon.fromTheme("smartphone")
         self.tray.setIcon(icon)
         self.tray.setToolTip("Phone Tray Mirror — Нажмите для подключения")
