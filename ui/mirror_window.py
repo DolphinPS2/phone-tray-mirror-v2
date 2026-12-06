@@ -70,33 +70,44 @@ class MirrorWindow(QWidget):
         self.log_f = open(log_path, "w")
         self.scrcpy_proc = subprocess.Popen(args, stdout=self.log_f, stderr=subprocess.STDOUT, env=env)
 
-        QTimer.singleShot(1000, self._embed_scrcpy_window)
+        QTimer.singleShot(2500, self._embed_scrcpy_window)
 
     def _embed_scrcpy_window(self):
         if not self.scrcpy_proc or self.scrcpy_proc.poll() is not None:
             return
         try:
-            # Ищем окно scrcpy по заголовку
-            res = subprocess.check_output(["xdotool", "search", "--name", "PhoneTrayMirrorScrcpy"], text=True)
-            wids = [int(line.strip()) for line in res.splitlines() if line.strip()]
-            if not wids:
-                QTimer.singleShot(500, self._embed_scrcpy_window) # Пробуем еще раз
-                return
+            wid = None
+            # Ищем окно через wmctrl (в Snap работает надежнее)
+            res = subprocess.check_output(["wmctrl", "-l"], text=True)
+            for line in res.splitlines():
+                if "PhoneTrayMirrorScrcpy" in line:
+                    wid = line.split()[0]
+                    break
+                    
+            if not wid:
+                # Если wmctrl не нашел, пробуем xdotool
+                res = subprocess.check_output(["xdotool", "search", "--name", "PhoneTrayMirrorScrcpy"], text=True)
+                wids = [line.strip() for line in res.splitlines() if line.strip()]
+                if not wids:
+                    QTimer.singleShot(2500, self._embed_scrcpy_window) # Ждем еще секунду
+                    return
+                wid = wids[0]
                 
-            wid = wids[0]
-            self.foreign_window = QWindow.fromWinId(wid)
+            # Конвертируем ID (wmctrl выдает hex, xdotool - dec)
+            wid_int = int(wid, 16) if isinstance(wid, str) and wid.startswith("0x") else int(wid)
+            self.foreign_window = QWindow.fromWinId(wid_int)
             
             if self.container_widget:
                 self.container_widget.deleteLater()
                 
             self.container_widget = QWidget.createWindowContainer(self.foreign_window, self)
             b = self.border_size
-            # Жестко задаем отступы, чтобы окно телефона не закрывало рамку
             self.container_widget.setGeometry(b, b, self.width() - 2*b, self.height() - 2*b)
             self.container_widget.show()
-            self.raise_() # Поднимаем рамку наверх
+            self.raise_()
         except Exception as e:
             print(f"Ошибка встраивания: {e}")
+            QTimer.singleShot(2500, self._embed_scrcpy_window)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
