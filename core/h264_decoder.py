@@ -48,9 +48,27 @@ class AVPacket(ctypes.Structure):
 
 
 def _load_lib(name: str):
+    import glob, os
+    snap = os.environ.get("SNAP", "")
+    search_dirs = []
+    if snap:
+        search_dirs.extend([
+            os.path.join(snap, "usr", "lib", "x86_64-linux-gnu"),
+            os.path.join(snap, "usr", "lib", "aarch64-linux-gnu"),
+            os.path.join(snap, "usr", "lib"),
+        ])
+    search_dirs.extend(["/usr/lib", "/usr/lib/x86_64-linux-gnu", "/usr/local/lib"])
+    for d in search_dirs:
+        matches = sorted(glob.glob(os.path.join(d, f"lib{name}.so*")))
+        for m in matches:
+            if os.path.isfile(m):
+                try:
+                    return ctypes.CDLL(m)
+                except OSError:
+                    pass
     path = ctypes.util.find_library(name)
     if not path:
-        raise RuntimeError(f"lib{name} not found via ctypes.util")
+        raise RuntimeError(f"lib{name} not found")
     return ctypes.CDLL(path)
 
 

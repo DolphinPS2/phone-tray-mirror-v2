@@ -1,6 +1,6 @@
 name: phone-tray-mirror
 base: core24
-version: '3.3.0'
+version: '3.3.1'
 summary: Wireless Android screen mirror & floating widget for Linux desktops
 description: |
   Phone Tray Mirror is a lightweight Linux system tray utility that mirrors your
@@ -88,7 +88,7 @@ parts:
       - libayatana-appindicator3-1
     override-build: |
       craftctl default
-      python3 -m pip install --no-cache-dir --target="$CRAFT_PART_INSTALL/lib/python3/dist-packages" PyQt6 av zeroconf qrcode pillow
+      python3 -m pip install --no-cache-dir --target="$CRAFT_PART_INSTALL/lib/python3/dist-packages" PyQt6 zeroconf qrcode pillow
       mkdir -p "$CRAFT_PART_INSTALL/opt/scrcpy"
       python3 - << 'PYEOF'
       import urllib.request, tarfile, io, os
